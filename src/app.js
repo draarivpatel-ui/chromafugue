@@ -1,0 +1,978 @@
+/**
+ * ChromaFugue Application
+ * Main UI controller: canvas rendering, Web Audio playback,
+ * parameter binding, exports, guided demo, theme toggle.
+ */
+
+import { generateArtwork, artworkFingerprint, PALETTES } from './engine/generators.js';
+import { sonify, SCALES, SCALE_NAMES, VOICES } from './engine/sonifier.js';
+import { computeTelemetry } from './engine/harmony.js';
+import { PRESETS, getPreset } from './engine/presets.js';
+import {
+  buildMidi,
+  voronoiToSvg,
+  lsystemToSvg,
+  epicyclesToSvg,
+  buildCompositionJson,
+  pixelsToPngDataUrl,
+  upscalePixels,
+} from './engine/export.js';
+import { createRng } from './engine/prng.js';
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+const state = {
+  engine: 'voronoi',
+  seed: 1147,
+  palette: 'jewel',
+  baseHue: 0,
+  scaleName: 'Baroque Minor',
+  tempo: 72,
+  rootMidi: 57,
+  volume: 0.7,
+  scanMode: 'radial',
+  beats: 16,
+  engineParams: {},
+  renderOptions: {},
+  // Generated data
+  artwork: null, // { pixels, width, height, meta }
+  features: null,
+  score: null,
+  telemetry: null,
+  activePresetId: null,
+  // Playback
+  isPlaying: false,
+  audioCtx: null,
+  masterGain: null,
+  delayNode: null,
+  scheduledSources: [],
+  playStartTime: 0,
+  scanheadRAF: null,
+  // Demo
+  demoStep: 0,
+};
+
+const CANVAS_SIZE = 480;
+
+// ---------------------------------------------------------------------------
+// DOM refs
+// ---------------------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+
+const dom = {};
+
+function cacheDom() {
+  const ids = [
+    'theme-toggle', 'preset-buttons', 'engine-buttons', 'seed-input', 'seed-random',
+    'param-sliders', 'palette-select', 'hue-shift', 'hue-shift-value',
+    'scale-select', 'tempo-slider', 'tempo-value', 'root-select',
+    'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
+    'volume-slider', 'now-playing', 'piano-roll',
+    'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
+    'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
+    'tel-notes', 'tel-fingerprint',
+    'export-png', 'export-svg', 'export-midi', 'export-json',
+    'demo-dock', 'demo-step', 'demo-title', 'demo-body', 'demo-prev', 'demo-next',
+    'demo-close', 'demo-dots', 'demo-launch',
+  ];
+  for (const id of ids) {
+    dom[id] = $(id);
+  }
+  dom.canvasCtx = dom['art-canvas'].getContext('2d');
+}
+
+// ---------------------------------------------------------------------------
+// Engine parameter definitions (for dynamic slider generation)
+// ---------------------------------------------------------------------------
+
+const ENGINE_PARAMS = {
+  'reaction-diffusion': [
+    { key: 'iterations', label: 'Iterations', min: 500, max: 8000, step: 100, default: 3000 },
+    { key: 'f', label: 'Feed (f)', min: 0.01, max: 0.1, step: 0.001, default: 0.0545 },
+    { key: 'k', label: 'Kill (k)', min: 0.03, max: 0.07, step: 0.001, default: 0.062 },
+    { key: 'seedCount', label: 'Seed Blobs', min: 5, max: 120, step: 1, default: 60 },
+  ],
+  voronoi: [
+    { key: 'cellCount', label: 'Cells', min: 8, max: 120, step: 1, default: 48 },
+    { key: 'lloydSteps', label: 'Lloyd Steps', min: 0, max: 8, step: 1, default: 4 },
+    { key: 'borderWidth', label: 'Lead Width', min: 1, max: 6, step: 1, default: 2, render: true },
+  ],
+  lsystem: [
+    { key: 'iterations', label: 'Iterations', min: 1, max: 7, step: 1, default: 5 },
+    { key: 'angle', label: 'Branch Angle', min: 5, max: 60, step: 1, default: 22 },
+    { key: 'curl', label: 'Organic Curl', min: 0, max: 0.5, step: 0.01, default: 0.15 },
+    { key: 'taper', label: 'Stroke Taper', min: 0.3, max: 0.95, step: 0.01, default: 0.72 },
+  ],
+  epicycles: [
+    { key: 'epicycleCount', label: 'Epicycles', min: 2, max: 20, step: 1, default: 10 },
+    { key: 'points', label: 'Points', min: 128, max: 2048, step: 128, default: 720 },
+    { key: 'baseRadius', label: 'Base Radius', min: 40, max: 200, step: 5, default: 120 },
+    { key: 'harmonicBase', label: 'Harmonic Base', min: 1, max: 5, step: 1, default: 1 },
+  ],
+};
+
+const ENGINE_DEFAULT_PARAMS = {
+  'reaction-diffusion': { iterations: 3000, f: 0.0545, k: 0.062, Du: 0.16, Dv: 0.08, seedCount: 60 },
+  voronoi: { cellCount: 48, lloydSteps: 4 },
+  lsystem: { iterations: 5, angle: 22, axiom: 'X', rules: { X: 'F[+X]F[-X]+X', F: 'FF' }, curl: 0.15, taper: 0.72, stepLength: 6 },
+  epicycles: { epicycleCount: 10, points: 720, baseRadius: 120, harmonicBase: 1 },
+};
+
+const ENGINE_DEFAULT_RENDER = {
+  'reaction-diffusion': { palette: 'coral', baseHue: 0 },
+  voronoi: { palette: 'jewel', baseHue: 0, borderWidth: 2 },
+  lsystem: { inkColor: [25, 20, 35], paperColor: [242, 236, 224] },
+  epicycles: { showRings: true, ringColor: [60, 60, 100], traceColor: [255, 220, 100], bgColor: [8, 8, 24], glowIntensity: 0.8 },
+};
+
+// ---------------------------------------------------------------------------
+// Initialization
+// ---------------------------------------------------------------------------
+
+function init() {
+  cacheDom();
+  buildPresetButtons();
+  buildEngineButtons();
+  buildParamSliders();
+  bindEvents();
+  initTheme();
+  registerServiceWorker();
+  // Load first preset immediately for vivid initial artwork
+  loadPreset('cathedral-fugue');
+}
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {
+      // Offline support is progressive enhancement; fail silently.
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Theme
+// ---------------------------------------------------------------------------
+
+function initTheme() {
+  const saved = localStorage.getItem('chromafugue-theme');
+  const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+  const theme = saved || (prefersLight ? 'light' : 'dark');
+  applyTheme(theme);
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('chromafugue-theme', theme);
+  const icon = dom['theme-toggle'].querySelector('.theme-icon');
+  if (icon) icon.innerHTML = theme === 'dark' ? '&#9680;' : '&#9681;';
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+
+// ---------------------------------------------------------------------------
+// Preset buttons
+// ---------------------------------------------------------------------------
+
+function buildPresetButtons() {
+  const container = dom['preset-buttons'];
+  container.innerHTML = '';
+  for (const preset of PRESETS) {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.type = 'button';
+    btn.textContent = preset.name;
+    btn.dataset.presetId = preset.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () => loadPreset(preset.id));
+    container.appendChild(btn);
+  }
+}
+
+function loadPreset(id) {
+  const preset = getPreset(id);
+  if (!preset) return;
+
+  state.activePresetId = id;
+  state.engine = preset.engine;
+  state.seed = preset.engineParams.seed;
+  state.palette = preset.palette;
+  state.baseHue = preset.renderOptions.baseHue || 0;
+  state.scaleName = preset.scaleName;
+  state.tempo = preset.tempo;
+  state.rootMidi = preset.rootMidi;
+  state.scanMode = preset.scanMode;
+  state.beats = preset.beats;
+  state.engineParams = { ...ENGINE_DEFAULT_PARAMS[preset.engine], ...preset.engineParams };
+  state.renderOptions = { ...ENGINE_DEFAULT_RENDER[preset.engine], ...preset.renderOptions };
+
+  // Update UI controls
+  dom['seed-input'].value = state.seed;
+  dom['palette-select'].value = state.palette;
+  dom['hue-shift'].value = state.baseHue;
+  dom['hue-shift-value'].textContent = state.baseHue;
+  dom['scale-select'].value = state.scaleName;
+  dom['tempo-slider'].value = state.tempo;
+  dom['tempo-value'].textContent = state.tempo;
+  dom['root-select'].value = String(state.rootMidi);
+
+  updateEngineButtons();
+  updatePresetButtons();
+  buildParamSliders();
+  generate();
+}
+
+function updatePresetButtons() {
+  for (const btn of dom['preset-buttons'].querySelectorAll('.preset-btn')) {
+    const active = btn.dataset.presetId === state.activePresetId;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Engine buttons
+// ---------------------------------------------------------------------------
+
+function buildEngineButtons() {
+  for (const btn of dom['engine-buttons'].querySelectorAll('.engine-btn')) {
+    btn.addEventListener('click', () => {
+      state.engine = btn.dataset.engine;
+      state.activePresetId = null;
+      state.engineParams = { ...ENGINE_DEFAULT_PARAMS[state.engine], seed: state.seed };
+      state.renderOptions = { ...ENGINE_DEFAULT_RENDER[state.engine] };
+      state.renderOptions.palette = state.palette;
+      state.renderOptions.baseHue = state.baseHue;
+      updateEngineButtons();
+      updatePresetButtons();
+      buildParamSliders();
+      generate();
+    });
+  }
+}
+
+function updateEngineButtons() {
+  for (const btn of dom['engine-buttons'].querySelectorAll('.engine-btn')) {
+    btn.classList.toggle('active', btn.dataset.engine === state.engine);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Parameter sliders
+// ---------------------------------------------------------------------------
+
+function buildParamSliders() {
+  const container = dom['param-sliders'];
+  container.innerHTML = '';
+  const defs = ENGINE_PARAMS[state.engine] || [];
+
+  for (const def of defs) {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+
+    const label = document.createElement('label');
+    label.className = 'slider-label';
+    label.htmlFor = `param-${def.key}`;
+    label.textContent = def.label;
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'slider';
+    slider.id = `param-${def.key}`;
+    slider.min = def.min;
+    slider.max = def.max;
+    slider.step = def.step;
+    const currentValue = def.render
+      ? (state.renderOptions[def.key] ?? def.default)
+      : (state.engineParams[def.key] ?? def.default);
+    slider.value = currentValue;
+    slider.setAttribute('aria-label', def.label);
+
+    const valueSpan = document.createElement('span');
+    valueSpan.className = 'slider-value';
+    valueSpan.id = `param-${def.key}-value`;
+    valueSpan.textContent = formatParamValue(currentValue, def.step);
+
+    slider.addEventListener('input', () => {
+      const val = parseFloat(slider.value);
+      valueSpan.textContent = formatParamValue(val, def.step);
+      if (def.render) {
+        state.renderOptions[def.key] = val;
+      } else {
+        state.engineParams[def.key] = val;
+      }
+      state.activePresetId = null;
+      updatePresetButtons();
+      scheduleGenerate();
+    });
+
+    row.appendChild(label);
+    row.appendChild(slider);
+    row.appendChild(valueSpan);
+    container.appendChild(row);
+  }
+}
+
+function formatParamValue(val, step) {
+  if (step >= 1) return String(Math.round(val));
+  const decimals = Math.ceil(-Math.log10(step));
+  return val.toFixed(Math.min(decimals, 3));
+}
+
+let generateTimer = null;
+function scheduleGenerate() {
+  if (generateTimer) clearTimeout(generateTimer);
+  generateTimer = setTimeout(() => generate(), 150);
+}
+
+// ---------------------------------------------------------------------------
+// Core generation pipeline
+// ---------------------------------------------------------------------------
+
+function generate() {
+  stopPlayback();
+
+  const params = {
+    ...state.engineParams,
+    seed: state.seed,
+    width: state.engine === 'reaction-diffusion' ? 240 : CANVAS_SIZE,
+    height: state.engine === 'reaction-diffusion' ? 240 : CANVAS_SIZE,
+  };
+
+  const renderOpts = {
+    ...state.renderOptions,
+    palette: state.palette,
+    baseHue: state.baseHue,
+  };
+
+  try {
+    state.artwork = generateArtwork(state.engine, params, renderOpts);
+  } catch (err) {
+    console.error('Generation failed:', err);
+    return;
+  }
+
+  // Draw to canvas
+  drawArtwork();
+
+  // Sonify
+  const sonifyOpts = {
+    beats: state.beats,
+    scanMode: state.scanMode,
+    scaleName: state.scaleName,
+    rootMidi: state.rootMidi,
+    tempo: state.tempo,
+    seed: state.seed,
+  };
+  const { features, score } = sonify(
+    state.artwork.pixels,
+    state.artwork.width,
+    state.artwork.height,
+    sonifyOpts
+  );
+  state.features = features;
+  state.score = score;
+
+  // Telemetry
+  state.telemetry = computeTelemetry(
+    state.artwork.pixels,
+    state.artwork.width,
+    state.artwork.height,
+    score.notes
+  );
+
+  updateTelemetryUI();
+  renderPianoRoll();
+  dom['play-btn'].disabled = false;
+}
+
+function drawArtwork() {
+  const { pixels, width, height } = state.artwork;
+  const canvas = dom['art-canvas'];
+  canvas.width = width;
+  canvas.height = height;
+  const imageData = new ImageData(pixels, width, height);
+  dom.canvasCtx.putImageData(imageData, 0, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Telemetry UI
+// ---------------------------------------------------------------------------
+
+function updateTelemetryUI() {
+  const t = state.telemetry;
+  if (!t) return;
+  dom['tel-entropy'].textContent = `${t.entropy} bits`;
+  dom['tel-harmony'].textContent = `${t.harmonyScore} / 100`;
+  dom['tel-harmony-type'].textContent = t.harmonyType;
+  dom['tel-symmetry'].textContent = `${t.symmetryIndex} / 100`;
+  dom['tel-bilateral'].textContent = `${t.bilateralSymmetry} / 100`;
+  dom['tel-radial'].textContent = `${t.radialSymmetry} / 100`;
+  dom['tel-thirds'].textContent = `${t.ruleOfThirds} / 100`;
+  dom['tel-consonance'].textContent = t.consonanceRatio !== null ? `${t.consonanceRatio}%` : '--';
+  dom['tel-notes'].textContent = String(state.score?.notes.length ?? 0);
+  dom['tel-fingerprint'].textContent = t.fingerprint;
+}
+
+// ---------------------------------------------------------------------------
+// Piano roll visualization
+// ---------------------------------------------------------------------------
+
+const VOICE_COLORS = {
+  bass: '#9b7ede',
+  pad: '#5b8ec4',
+  melody: '#e8b04b',
+  bell: '#e06c75',
+};
+
+function renderPianoRoll() {
+  const svg = dom['piano-roll'];
+  const score = state.score;
+  if (!score || score.notes.length === 0) {
+    svg.innerHTML = '';
+    return;
+  }
+
+  const W = 480;
+  const H = 120;
+  const totalBeats = Math.max(...score.notes.map((n) => n.startBeat + n.durationBeats), 1);
+  const minMidi = Math.min(...score.notes.map((n) => n.midi));
+  const maxMidi = Math.max(...score.notes.map((n) => n.midi));
+  const midiRange = Math.max(maxMidi - minMidi, 1);
+
+  const parts = [];
+  // Background
+  parts.push(`<rect width="${W}" height="${H}" fill="var(--bg)"/>`);
+
+  // Beat gridlines
+  for (let b = 0; b <= totalBeats; b += 4) {
+    const x = (b / totalBeats) * W;
+    parts.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="var(--border)" stroke-width="0.5"/>`);
+  }
+
+  // Notes
+  for (const note of score.notes) {
+    const x = (note.startBeat / totalBeats) * W;
+    const w = Math.max(2, (note.durationBeats / totalBeats) * W);
+    const y = H - ((note.midi - minMidi) / midiRange) * (H - 8) - 4;
+    const color = VOICE_COLORS[note.voice] || '#888';
+    const opacity = 0.4 + (note.velocity / 127) * 0.6;
+    parts.push(
+      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="4" rx="1" fill="${color}" opacity="${opacity.toFixed(2)}"/>`
+    );
+  }
+
+  // Playhead
+  parts.push(`<line id="playhead" x1="0" y1="0" x2="0" y2="${H}" stroke="var(--gold)" stroke-width="1.5" opacity="0"/>`);
+
+  svg.innerHTML = parts.join('');
+}
+
+function updatePlayhead(beat) {
+  const playhead = document.getElementById('playhead');
+  if (!playhead || !state.score) return;
+  const totalBeats = Math.max(...state.score.notes.map((n) => n.startBeat + n.durationBeats), 1);
+  const x = (beat / totalBeats) * 480;
+  playhead.setAttribute('x1', x);
+  playhead.setAttribute('x2', x);
+  playhead.setAttribute('opacity', '0.8');
+}
+
+// ---------------------------------------------------------------------------
+// Web Audio playback
+// ---------------------------------------------------------------------------
+
+function ensureAudioCtx() {
+  if (!state.audioCtx) {
+    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    state.masterGain = state.audioCtx.createGain();
+    state.masterGain.gain.value = state.volume;
+
+    // Gentle stereo delay for warmth
+    state.delayNode = state.audioCtx.createDelay(1.0);
+    state.delayNode.delayTime.value = 0.28;
+    const feedback = state.audioCtx.createGain();
+    feedback.gain.value = 0.25;
+    const wetGain = state.audioCtx.createGain();
+    wetGain.gain.value = 0.2;
+
+    state.masterGain.connect(state.audioCtx.destination);
+    state.masterGain.connect(state.delayNode);
+    state.delayNode.connect(feedback);
+    feedback.connect(state.delayNode);
+    state.delayNode.connect(wetGain);
+    wetGain.connect(state.audioCtx.destination);
+  }
+  if (state.audioCtx.state === 'suspended') {
+    state.audioCtx.resume();
+  }
+  return state.audioCtx;
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function playNote(ctx, destination, note, startTime, beatDuration) {
+  const freq = midiToFreq(note.midi);
+  const duration = note.durationBeats * beatDuration;
+  const velocity = note.velocity / 127;
+  const voice = VOICES[note.voice];
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2400;
+  filter.Q.value = 0.5;
+
+  if (voice.waveform === 'fm') {
+    // FM bell: carrier + modulator
+    const modulator = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    modulator.frequency.value = freq * 3.5;
+    modGain.gain.value = freq * 2;
+    modulator.connect(modGain);
+    modGain.connect(osc.frequency);
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    modulator.start(startTime);
+    modulator.stop(startTime + duration + 0.5);
+    state.scheduledSources.push(modulator);
+  } else if (voice.waveform === 'triangle') {
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    filter.frequency.value = note.voice === 'bass' ? 500 : 3000;
+  } else {
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+  }
+
+  // ADSR envelope
+  const attack = note.voice === 'pad' ? 0.08 : 0.01;
+  const release = note.voice === 'bell' ? 0.8 : note.voice === 'pad' ? 0.5 : 0.15;
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(velocity * 0.3, startTime + attack);
+  gain.gain.setValueAtTime(velocity * 0.3, startTime + Math.max(attack, duration - release));
+  gain.gain.linearRampToValueAtTime(0, startTime + duration + release);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(destination);
+
+  osc.start(startTime);
+  osc.stop(startTime + duration + release + 0.1);
+  state.scheduledSources.push(osc);
+}
+
+function startPlayback() {
+  if (!state.score || state.score.notes.length === 0) return;
+  const ctx = ensureAudioCtx();
+  stopPlayback();
+
+  state.isPlaying = true;
+  dom['play-btn'].classList.add('playing');
+  dom['play-icon'].innerHTML = '&#10074;&#10074;';
+  dom['play-label'].textContent = 'Pause';
+
+  const beatDuration = 60 / state.tempo;
+  const startTime = ctx.currentTime + 0.1;
+  state.playStartTime = startTime;
+
+  for (const note of state.score.notes) {
+    const noteTime = startTime + note.startBeat * beatDuration;
+    playNote(ctx, state.masterGain, note, noteTime, beatDuration);
+  }
+
+  // Scanhead + playhead animation
+  const totalBeats = Math.max(...state.score.notes.map((n) => n.startBeat + n.durationBeats), 1);
+  const totalDuration = totalBeats * beatDuration;
+  animateScanhead(startTime, totalDuration, totalBeats, beatDuration);
+
+  // Auto-stop at end
+  const endTimer = setTimeout(() => {
+    if (state.isPlaying) stopPlayback();
+  }, (totalDuration + 1) * 1000);
+  state.scheduledSources.push({ stop: () => clearTimeout(endTimer) });
+}
+
+function animateScanhead(startTime, totalDuration, totalBeats, beatDuration) {
+  const scanhead = dom['scanhead'];
+  scanhead.hidden = false;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
+    scanhead.hidden = true;
+    return;
+  }
+
+  const ctx = state.audioCtx;
+  const tick = () => {
+    if (!state.isPlaying) {
+      scanhead.hidden = true;
+      return;
+    }
+    const elapsed = ctx.currentTime - startTime;
+    const progress = Math.max(0, Math.min(1, elapsed / totalDuration));
+    const beat = progress * totalBeats;
+
+    if (state.scanMode === 'radial') {
+      scanhead.classList.add('radial');
+      scanhead.style.transform = `rotate(${progress * 360}deg)`;
+    } else {
+      scanhead.classList.remove('radial');
+      scanhead.style.left = `${progress * 100}%`;
+    }
+    updatePlayhead(beat);
+    dom['now-playing'].textContent = `Beat ${Math.floor(beat) + 1} / ${totalBeats}`;
+    state.scanheadRAF = requestAnimationFrame(tick);
+  };
+  state.scanheadRAF = requestAnimationFrame(tick);
+}
+
+function stopPlayback() {
+  state.isPlaying = false;
+  if (state.scanheadRAF) {
+    cancelAnimationFrame(state.scanheadRAF);
+    state.scanheadRAF = null;
+  }
+  dom['scanhead'].hidden = true;
+  dom['play-btn'].classList.remove('playing');
+  dom['play-icon'].innerHTML = '&#9654;';
+  dom['play-label'].textContent = 'Play';
+  dom['now-playing'].textContent = '';
+
+  for (const src of state.scheduledSources) {
+    try {
+      if (typeof src.stop === 'function') src.stop();
+    } catch { /* already stopped */ }
+  }
+  state.scheduledSources = [];
+
+  const playhead = document.getElementById('playhead');
+  if (playhead) playhead.setAttribute('opacity', '0');
+}
+
+function togglePlayback() {
+  if (state.isPlaying) {
+    stopPlayback();
+  } else {
+    startPlayback();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Canvas interaction (paint seeds / drop focal points)
+// ---------------------------------------------------------------------------
+
+function handleCanvasClick(e) {
+  const canvas = dom['art-canvas'];
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor(((e.clientX - rect.left) / rect.width) * canvas.width);
+  const y = Math.floor(((e.clientY - rect.top) / rect.height) * canvas.height);
+
+  if (state.engine === 'voronoi') {
+    // Drop a new focal seed
+    if (!state.engineParams.extraSeeds) state.engineParams.extraSeeds = [];
+    state.engineParams.extraSeeds.push({ x, y });
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  } else if (state.engine === 'reaction-diffusion') {
+    // Paint a chemical seed (scale to RD grid coords)
+    if (!state.engineParams.paintSeeds) state.engineParams.paintSeeds = [];
+    const rdWidth = state.engineParams.width || 240;
+    const rdHeight = state.engineParams.height || 240;
+    state.engineParams.paintSeeds.push({
+      x: Math.floor((x / canvas.width) * rdWidth),
+      y: Math.floor((y / canvas.height) * rdHeight),
+      r: 4,
+    });
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Exports
+// ---------------------------------------------------------------------------
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function baseFilename() {
+  const preset = state.activePresetId || state.engine;
+  return `chromafugue-${preset}-seed${state.seed}`;
+}
+
+function exportPng() {
+  if (!state.artwork) return;
+  // Upscale 2x for high-resolution export
+  const upscaled = upscalePixels(state.artwork.pixels, state.artwork.width, state.artwork.height, 2);
+  const dataUrl = pixelsToPngDataUrl(upscaled.pixels, upscaled.width, upscaled.height);
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `${baseFilename()}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportSvg() {
+  if (!state.artwork) return;
+  const meta = state.artwork.meta;
+  let svg = '';
+  const w = state.artwork.width;
+  const h = state.artwork.height;
+
+  if (state.engine === 'voronoi' && meta.voronoi) {
+    // Rebuild cell colors deterministically
+    const { seeds } = meta.voronoi;
+    const rng = createRng(seeds.length * 7919 + 13);
+    const hues = PALETTES[state.palette] || PALETTES.jewel;
+    const cellColors = seeds.map((_, i) => {
+      const h2 = (hues[i % hues.length] + state.baseHue + rng.range(-15, 15)) % 360;
+      const s = rng.range(0.55, 0.85);
+      const l = rng.range(0.35, 0.65);
+      return hslToRgbLocal(h2, s, l);
+    });
+    svg = voronoiToSvg(meta.voronoi, cellColors);
+  } else if (state.engine === 'lsystem' && meta.lsystem) {
+    svg = lsystemToSvg(meta.lsystem, w, h, state.renderOptions.inkColor, state.renderOptions.paperColor);
+  } else if (state.engine === 'epicycles' && meta.epicycles) {
+    svg = epicyclesToSvg(meta.epicycles, w, h, state.renderOptions);
+  } else {
+    // Reaction-diffusion: embed the pixel data as an SVG image
+    const dataUrl = pixelsToPngDataUrl(state.artwork.pixels, w, h);
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image href="${dataUrl}" width="${w}" height="${h}"/></svg>`;
+  }
+
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${baseFilename()}.svg`);
+}
+
+function hslToRgbLocal(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; b = 0; }
+  else if (h < 120) { r = x; g = c; b = 0; }
+  else if (h < 180) { r = 0; g = c; b = x; }
+  else if (h < 240) { r = 0; g = x; b = c; }
+  else if (h < 300) { r = x; g = 0; b = c; }
+  else { r = c; g = 0; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+function exportMidi() {
+  if (!state.score) return;
+  const midiBytes = buildMidi(state.score.notes, {
+    ticksPerBeat: 480,
+    tempo: state.tempo,
+  });
+  downloadBlob(new Blob([midiBytes], { type: 'audio/midi' }), `${baseFilename()}.mid`);
+}
+
+function exportJson() {
+  if (!state.artwork || !state.score || !state.telemetry) return;
+  const composition = buildCompositionJson({
+    presetId: state.activePresetId || 'custom',
+    engine: state.engine,
+    engineParams: { ...state.engineParams, seed: state.seed },
+    telemetry: state.telemetry,
+    notes: state.score.notes,
+    scaleName: state.scaleName,
+    tempo: state.tempo,
+    rootMidi: state.rootMidi,
+  });
+  const json = JSON.stringify(composition, null, 2);
+  downloadBlob(new Blob([json], { type: 'application/json' }), `${baseFilename()}.json`);
+}
+
+// ---------------------------------------------------------------------------
+// Guided demo (6-step docked tour)
+// ---------------------------------------------------------------------------
+
+const DEMO_STEPS = [
+  {
+    title: 'Welcome to ChromaFugue',
+    body: 'A zero-backend generative art sonifier. Four mathematical engines create visuals, then an optical scanner converts them into a 4-voice polyphonic score. Everything runs offline in your browser.',
+  },
+  {
+    title: 'Pick a Masterpiece Preset',
+    body: 'Six curated presets pair each engine with a musical scale. Try "Cathedral Stained Glass Fugue" (Voronoi + Baroque Minor) or "Coral Reef Pulse" (Reaction-Diffusion + Lydian). One click regenerates art and music.',
+  },
+  {
+    title: 'Four Mathematical Engines',
+    body: 'Gray-Scott reaction-diffusion PDE, Lloyd-relaxed Voronoi tessellation, deterministic L-system botanicals, and Fourier epicycle spirographs. Every engine is seeded for exact reproducibility. Click the canvas to paint seeds or drop focal points.',
+  },
+  {
+    title: 'Optical-to-Harmonic Sonification',
+    body: 'The scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, then quantizes them to your chosen scale across bass, pad, melody, and bell voices. Press Play to hear it. Audio only starts on your click.',
+  },
+  {
+    title: 'Aesthetics Telemetry',
+    body: 'Real quantitative metrics: Shannon color entropy in bits, palette harmony score, bilateral and radial symmetry index, rule-of-thirds balance, harmonic consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.',
+  },
+  {
+    title: 'Export Everything',
+    body: 'Download high-resolution PNG artwork, SVG vector files, a standard Type-0 binary MIDI file built purely in JS, or a deterministic Composition JSON with all parameters, note events, and telemetry. No backend, no build step, no external URLs.',
+  },
+];
+
+function initDemo() {
+  dom['demo-launch'].addEventListener('click', () => {
+    state.demoStep = 0;
+    showDemoStep();
+    dom['demo-dock'].hidden = false;
+    dom['demo-launch'].hidden = true;
+  });
+  dom['demo-close'].addEventListener('click', closeDemo);
+  dom['demo-prev'].addEventListener('click', () => {
+    if (state.demoStep > 0) {
+      state.demoStep--;
+      showDemoStep();
+    }
+  });
+  dom['demo-next'].addEventListener('click', () => {
+    if (state.demoStep < DEMO_STEPS.length - 1) {
+      state.demoStep++;
+      showDemoStep();
+    } else {
+      closeDemo();
+    }
+  });
+  buildDemoDots();
+}
+
+function buildDemoDots() {
+  const container = dom['demo-dots'];
+  container.innerHTML = '';
+  for (let i = 0; i < DEMO_STEPS.length; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'demo-dot';
+    container.appendChild(dot);
+  }
+}
+
+function showDemoStep() {
+  const step = DEMO_STEPS[state.demoStep];
+  dom['demo-step'].textContent = `Step ${state.demoStep + 1} of ${DEMO_STEPS.length}`;
+  dom['demo-title'].textContent = step.title;
+  dom['demo-body'].textContent = step.body;
+  dom['demo-prev'].disabled = state.demoStep === 0;
+  dom['demo-next'].textContent = state.demoStep === DEMO_STEPS.length - 1 ? 'Finish' : 'Next';
+  const dots = dom['demo-dots'].querySelectorAll('.demo-dot');
+  dots.forEach((d, i) => d.classList.toggle('active', i === state.demoStep));
+}
+
+function closeDemo() {
+  dom['demo-dock'].hidden = true;
+  dom['demo-launch'].hidden = false;
+}
+
+// ---------------------------------------------------------------------------
+// Event binding
+// ---------------------------------------------------------------------------
+
+function bindEvents() {
+  dom['theme-toggle'].addEventListener('click', toggleTheme);
+  dom['generate-btn'].addEventListener('click', () => {
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['seed-random'].addEventListener('click', () => {
+    // Use crypto for true randomness of the seed itself (user-initiated)
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    state.seed = arr[0] % 100000;
+    dom['seed-input'].value = state.seed;
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['seed-input'].addEventListener('change', () => {
+    state.seed = parseInt(dom['seed-input'].value, 10) || 0;
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['palette-select'].addEventListener('change', () => {
+    state.palette = dom['palette-select'].value;
+    state.renderOptions.palette = state.palette;
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['hue-shift'].addEventListener('input', () => {
+    state.baseHue = parseInt(dom['hue-shift'].value, 10);
+    dom['hue-shift-value'].textContent = state.baseHue;
+    state.renderOptions.baseHue = state.baseHue;
+  });
+  dom['hue-shift'].addEventListener('change', () => {
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['scale-select'].addEventListener('change', () => {
+    state.scaleName = dom['scale-select'].value;
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['tempo-slider'].addEventListener('input', () => {
+    state.tempo = parseInt(dom['tempo-slider'].value, 10);
+    dom['tempo-value'].textContent = state.tempo;
+  });
+  dom['tempo-slider'].addEventListener('change', () => {
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['root-select'].addEventListener('change', () => {
+    state.rootMidi = parseInt(dom['root-select'].value, 10);
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['play-btn'].addEventListener('click', togglePlayback);
+  dom['volume-slider'].addEventListener('input', () => {
+    state.volume = parseInt(dom['volume-slider'].value, 10) / 100;
+    if (state.masterGain) {
+      state.masterGain.gain.value = state.volume;
+    }
+  });
+  dom['art-canvas'].addEventListener('click', handleCanvasClick);
+  dom['export-png'].addEventListener('click', exportPng);
+  dom['export-svg'].addEventListener('click', exportSvg);
+  dom['export-midi'].addEventListener('click', exportMidi);
+  dom['export-json'].addEventListener('click', exportJson);
+  initDemo();
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}

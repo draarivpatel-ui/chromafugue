@@ -1,0 +1,26 @@
+{
+  "name": "chromafugue-innovart",
+  "version": "1.0.0",
+  "description": "ChromaFugue: Zero-backend generative art sonifier for InnovArt 2027 Art and Technology Hack Day",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "generative-art",
+    "sonification",
+    "reaction-diffusion",
+    "voronoi",
+    "l-system",
+    "fourier",
+    "web-audio",
+    "offline-first",
+    "pwa"
+  ]
+}

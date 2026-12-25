@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ChromaFugue: Generative art sonified into polyphonic music. Four mathematical engines, six curated presets, zero backend.">
+  <meta name="theme-color" content="#1a1622">
+  <title>ChromaFugue | Generative Art Sonifier</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%237b5cd6'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23e8b04b'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%231a1622'/%3E%3C/svg%3E">
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <h1 class="app-title">
+        <span class="title-chroma">Chroma</span><span class="title-fugue">Fugue</span>
+      </h1>
+      <p class="app-subtitle">Generative art, sonified into polyphonic music</p>
+      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark and light theme" type="button">
+        <span class="theme-icon" aria-hidden="true">&#9680;</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="preset-bar" aria-label="Curated presets">
+    <div class="preset-bar-inner" id="preset-buttons" role="group" aria-label="Preset selection">
+      <!-- Preset buttons injected by app.js -->
+    </div>
+  </nav>
+
+  <main id="main" class="studio">
+    <!-- Left panel: controls -->
+    <aside class="panel controls-panel" aria-label="Generation controls">
+      <section class="control-section">
+        <h2 class="section-title">Engine</h2>
+        <div class="engine-grid" id="engine-buttons" role="group" aria-label="Generative engine">
+          <button class="engine-btn" data-engine="reaction-diffusion" type="button">Reaction-Diffusion</button>
+          <button class="engine-btn" data-engine="voronoi" type="button">Voronoi Glass</button>
+          <button class="engine-btn" data-engine="lsystem" type="button">L-System Ink</button>
+          <button class="engine-btn" data-engine="epicycles" type="button">Epicycles</button>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <h2 class="section-title">Seed</h2>
+        <div class="seed-row">
+          <input type="number" id="seed-input" class="seed-input" value="1147" min="0" max="4294967295" aria-label="Random seed">
+          <button id="seed-random" class="btn btn-secondary" type="button" aria-label="Randomize seed">Randomize</button>
+        </div>
+      </section>
+
+      <section class="control-section" id="params-section">
+        <h2 class="section-title">Parameters</h2>
+        <div id="param-sliders"><!-- sliders injected by app.js --></div>
+      </section>
+
+      <section class="control-section">
+        <h2 class="section-title">Palette</h2>
+        <select id="palette-select" class="select-input" aria-label="Color palette">
+          <option value="jewel">Jewel Tones</option>
+          <option value="coral">Coral Reef</option>
+          <option value="kyoto">Kyoto Ink</option>
+          <option value="celestial">Celestial</option>
+          <option value="aurora">Aurora</option>
+          <option value="bauhaus">Bauhaus</option>
+          <option value="complementary">Complementary</option>
+          <option value="triadic">Triadic</option>
+          <option value="analogous">Analogous</option>
+          <option value="split-complementary">Split Complementary</option>
+          <option value="baroque">Baroque</option>
+        </select>
+        <div class="slider-row">
+          <label for="hue-shift" class="slider-label">Hue Shift</label>
+          <input type="range" id="hue-shift" class="slider" min="0" max="360" value="0" aria-label="Hue shift in degrees">
+          <span class="slider-value" id="hue-shift-value">0</span>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <h2 class="section-title">Music</h2>
+        <div class="slider-row">
+          <label for="scale-select" class="slider-label">Scale</label>
+          <select id="scale-select" class="select-input" aria-label="Musical scale">
+            <option value="Pentatonic Major">Pentatonic Major</option>
+            <option value="Dorian">Dorian</option>
+            <option value="Lydian">Lydian</option>
+            <option value="Hirajoshi">Hirajoshi</option>
+            <option value="Baroque Minor">Baroque Minor</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <label for="tempo-slider" class="slider-label">Tempo</label>
+          <input type="range" id="tempo-slider" class="slider" min="40" max="200" value="96" aria-label="Tempo in BPM">
+          <span class="slider-value" id="tempo-value">96</span>
+        </div>
+        <div class="slider-row">
+          <label for="root-select" class="slider-label">Root</label>
+          <select id="root-select" class="select-input" aria-label="Root note">
+            <option value="48">C3</option>
+            <option value="50">D3</option>
+            <option value="52">E3</option>
+            <option value="53">F3</option>
+            <option value="55" selected>G3</option>
+            <option value="57">A3</option>
+            <option value="59">B3</option>
+            <option value="60">C4</option>
+            <option value="62">D4</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <button id="generate-btn" class="btn btn-primary btn-large" type="button">Generate Artwork</button>
+      </section>
+    </aside>
+
+    <!-- Center: canvas stage -->
+    <section class="panel stage-panel" aria-label="Artwork canvas">
+      <div class="canvas-wrap">
+        <canvas id="art-canvas" width="480" height="480" aria-label="Generative artwork canvas">
+          Your browser does not support the canvas element.
+        </canvas>
+        <div class="scanhead" id="scanhead" hidden aria-hidden="true"></div>
+      </div>
+      <div class="transport" role="group" aria-label="Playback controls">
+        <button id="play-btn" class="btn btn-transport" type="button" aria-label="Play sonification" disabled>
+          <span class="transport-icon" id="play-icon" aria-hidden="true">&#9654;</span>
+          <span id="play-label">Play</span>
+        </button>
+        <div class="slider-row transport-volume">
+          <label for="volume-slider" class="slider-label">Vol</label>
+          <input type="range" id="volume-slider" class="slider" min="0" max="100" value="70" aria-label="Volume">
+        </div>
+        <span class="now-playing" id="now-playing" aria-live="polite"></span>
+      </div>
+      <div class="visualizer-wrap">
+        <svg id="piano-roll" class="piano-roll" viewBox="0 0 480 120" role="img" aria-label="Piano roll visualization of the musical score">
+          <!-- populated by app.js -->
+        </svg>
+      </div>
+    </section>
+
+    <!-- Right panel: telemetry -->
+    <aside class="panel telemetry-panel" aria-label="Aesthetics telemetry">
+      <h2 class="section-title">Aesthetics Telemetry</h2>
+      <dl class="telemetry-list" id="telemetry-list">
+        <div class="telemetry-item">
+          <dt>Color Entropy</dt>
+          <dd id="tel-entropy">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Harmony Score</dt>
+          <dd id="tel-harmony">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Harmony Type</dt>
+          <dd id="tel-harmony-type">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Symmetry Index</dt>
+          <dd id="tel-symmetry">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Bilateral Sym.</dt>
+          <dd id="tel-bilateral">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Radial Sym.</dt>
+          <dd id="tel-radial">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Rule of Thirds</dt>
+          <dd id="tel-thirds">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Consonance</dt>
+          <dd id="tel-consonance">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Note Count</dt>
+          <dd id="tel-notes">--</dd>
+        </div>
+        <div class="telemetry-item telemetry-fingerprint">
+          <dt>FNV-1a Fingerprint</dt>
+          <dd id="tel-fingerprint">--</dd>
+        </div>
+      </dl>
+
+      <h2 class="section-title">Export</h2>
+      <div class="export-grid">
+        <button id="export-png" class="btn btn-export" type="button">PNG Image</button>
+        <button id="export-svg" class="btn btn-export" type="button">SVG Vector</button>
+        <button id="export-midi" class="btn btn-export" type="button">MIDI File</button>
+        <button id="export-json" class="btn btn-export" type="button">Composition JSON</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Guided judge demo (6-step docked tour) -->
+  <div class="demo-dock" id="demo-dock" hidden>
+    <div class="demo-card" role="dialog" aria-labelledby="demo-title" aria-describedby="demo-body">
+      <div class="demo-header">
+        <span class="demo-step" id="demo-step">Step 1 of 6</span>
+        <button class="demo-close" id="demo-close" type="button" aria-label="Close guided demo">&times;</button>
+      </div>
+      <h2 class="demo-title" id="demo-title">Welcome to ChromaFugue</h2>
+      <p class="demo-body" id="demo-body">A zero-backend generative art sonifier. This 6-step tour shows the judging flow.</p>
+      <div class="demo-actions">
+        <button class="btn btn-secondary" id="demo-prev" type="button">Back</button>
+        <button class="btn btn-primary" id="demo-next" type="button">Next</button>
+      </div>
+      <div class="demo-dots" id="demo-dots" aria-hidden="true"><!-- dots --></div>
+    </div>
+  </div>
+  <button class="demo-launch" id="demo-launch" type="button" aria-label="Launch guided demo">Guide</button>
+
+  <footer class="app-footer">
+    <p>ChromaFugue | InnovArt 2027 Art and Technology Hack Day | Zero backend, offline-first, fully deterministic</p>
+  </footer>
+
+  <noscript>
+    <p class="noscript-note">ChromaFugue requires JavaScript for its generative engines and Web Audio sonification.</p>
+  </noscript>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
