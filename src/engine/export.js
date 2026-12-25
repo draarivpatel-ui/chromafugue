@@ -154,55 +154,114 @@ export function parseMidiHeader(bytes) {
 // ---------------------------------------------------------------------------
 
 /**
- * Export Voronoi artwork as SVG (polygons with lead borders).
+ * Export Voronoi artwork as SVG with exact half-plane clipped polygon cells.
+ * Each cell starts as the canvas bounding box and is clipped via Sutherland-Hodgman
+ * against the perpendicular bisector of every other seed. Exact, deterministic, O(N^2).
+ *
  * @param {{ labels: Int32Array, seeds: Array<{x,y}>, width: number, height: number }} vor
  * @param {Array<[number,number,number]>} cellColors - RGB per cell
  * @returns {string} SVG markup
  */
 export function voronoiToSvg(vor, cellColors) {
-  const { labels, seeds, width, height } = vor;
-  // Build path per cell by tracing boundaries (simplified: use pixel-run rectangles)
-  // For clean SVG, we approximate each cell with its seed point and a colored region.
-  // Better approach: marching squares on label boundaries.
-  const cellPaths = seeds.map(() => []);
-
-  // Collect boundary edges per cell using marching-squares-like approach
-  for (let y = 0; y < height - 1; y++) {
-    for (let x = 0; x < width - 1; x++) {
-      const l00 = labels[y * width + x];
-      const l10 = labels[y * width + x + 1];
-      const l01 = labels[(y + 1) * width + x];
-      const l11 = labels[(y + 1) * width + x + 1];
-      // If all four same, skip (interior)
-      if (l00 === l10 && l00 === l01 && l00 === l11) continue;
-      // Record edge points for each distinct label
-      const unique = new Set([l00, l10, l01, l11]);
-      for (const l of unique) {
-        cellPaths[l].push([x, y]);
-      }
-    }
-  }
+  const { seeds, width, height } = vor;
 
   const parts = [];
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
   parts.push(`<rect width="${width}" height="${height}" fill="#1a1622"/>`);
 
-  // Draw each cell as a circle at its seed with the cell color (simplified representation)
-  // For a true vector export, we'd trace contours. This gives a clean geometric interpretation.
   for (let i = 0; i < seeds.length; i++) {
     const c = cellColors[i] || [100, 100, 100];
     const hex = rgbToHex(c[0], c[1], c[2]);
-    // Compute approximate cell radius from pixel count
-    let count = 0;
-    for (let j = 0; j < labels.length; j++) {
-      if (labels[j] === i) count++;
-    }
-    const r = Math.sqrt(count / Math.PI);
-    parts.push(`<circle cx="${seeds[i].x.toFixed(1)}" cy="${seeds[i].y.toFixed(1)}" r="${r.toFixed(1)}" fill="${hex}" stroke="#1a1622" stroke-width="2"/>`);
+    const polygon = voronoiCellPolygon(seeds, i, width, height);
+    if (polygon.length < 3) continue;
+    const points = polygon.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+    parts.push(`<polygon points="${points}" fill="${hex}" stroke="#1a1622" stroke-width="2" stroke-linejoin="round"/>`);
   }
 
   parts.push('</svg>');
   return parts.join('\n');
+}
+
+/**
+ * Compute the exact Voronoi cell polygon for seed at index `idx` by clipping
+ * the canvas bounding box against the perpendicular bisector of every other seed.
+ * Uses Sutherland-Hodgman half-plane clipping. O(N) per cell, O(N^2) total.
+ *
+ * @param {Array<{x,y}>} seeds
+ * @param {number} idx - index of the seed whose cell to compute
+ * @param {number} width - canvas width
+ * @param {number} height - canvas height
+ * @returns {Array<{x,y}>} polygon vertices in order
+ */
+export function voronoiCellPolygon(seeds, idx, width, height) {
+  // Start with the canvas bounding box as the initial polygon
+  let polygon = [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height },
+  ];
+
+  const si = seeds[idx];
+
+  for (let j = 0; j < seeds.length; j++) {
+    if (j === idx) continue;
+    const sj = seeds[j];
+    // Perpendicular bisector: points closer to si than sj satisfy:
+    // (p - midpoint) . (sj - si) <= 0
+    // Equivalently: p . (sj - si) <= (|sj|^2 - |si|^2) / 2
+    const nx = sj.x - si.x;
+    const ny = sj.y - si.y;
+    const c = (sj.x * sj.x + sj.y * sj.y - si.x * si.x - si.y * si.y) / 2;
+    // Half-plane: nx * x + ny * y <= c (keep side closer to si)
+    polygon = clipPolygonHalfPlane(polygon, nx, ny, c);
+    if (polygon.length === 0) break;
+  }
+
+  return polygon;
+}
+
+/**
+ * Sutherland-Hodgman clip of a polygon against the half-plane nx*x + ny*y <= c.
+ * @param {Array<{x,y}>} polygon
+ * @param {number} nx - half-plane normal x
+ * @param {number} ny - half-plane normal y
+ * @param {number} c - half-plane constant
+ * @returns {Array<{x,y}>} clipped polygon
+ */
+function clipPolygonHalfPlane(polygon, nx, ny, c) {
+  const result = [];
+  const n = polygon.length;
+  if (n === 0) return result;
+
+  const inside = (p) => nx * p.x + ny * p.y <= c + 1e-10;
+  const intersect = (p1, p2) => {
+    const d1 = nx * p1.x + ny * p1.y - c;
+    const d2 = nx * p2.x + ny * p2.y - c;
+    const t = d1 / (d1 - d2);
+    return {
+      x: p1.x + t * (p2.x - p1.x),
+      y: p1.y + t * (p2.y - p1.y),
+    };
+  };
+
+  for (let i = 0; i < n; i++) {
+    const curr = polygon[i];
+    const next = polygon[(i + 1) % n];
+    const currIn = inside(curr);
+    const nextIn = inside(next);
+
+    if (currIn) {
+      result.push(curr);
+      if (!nextIn) {
+        result.push(intersect(curr, next));
+      }
+    } else if (nextIn) {
+      result.push(intersect(curr, next));
+    }
+  }
+
+  return result;
 }
 
 /**

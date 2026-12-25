@@ -424,11 +424,29 @@ test('voronoiToSvg returns valid SVG string', () => {
   assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
 });
 
-test('voronoiToSvg contains circle elements', () => {
+test('voronoiToSvg contains polygon elements (exact Voronoi cells)', () => {
   const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 6, lloydSteps: 1 });
   const cellColors = art.meta.voronoi.seeds.map(() => [100, 150, 200]);
   const svg = voronoiToSvg(art.meta.voronoi, cellColors);
-  assert.ok(svg.includes('<circle'));
+  assert.ok(svg.includes('<polygon'), 'should contain polygon elements');
+  assert.ok(!svg.includes('<circle'), 'should NOT contain placeholder circle elements');
+});
+
+test('voronoiToSvg polygon count matches seed count', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 8, lloydSteps: 2 });
+  const cellColors = art.meta.voronoi.seeds.map(() => [100, 150, 200]);
+  const svg = voronoiToSvg(art.meta.voronoi, cellColors);
+  const polygonMatches = svg.match(/<polygon/g);
+  assert.equal(polygonMatches.length, 8, 'should have one polygon per seed');
+});
+
+test('voronoiToSvg polygons have valid points with fill and stroke', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 4, lloydSteps: 1 });
+  const cellColors = art.meta.voronoi.seeds.map(() => [100, 150, 200]);
+  const svg = voronoiToSvg(art.meta.voronoi, cellColors);
+  assert.ok(svg.includes('points="'), 'polygons should have points attribute');
+  assert.ok(svg.includes('fill="#6496c8"'), 'polygons should have fill color'); // 100,150,200 = #6496c8
+  assert.ok(svg.includes('stroke='), 'polygons should have lead border stroke');
 });
 
 test('lsystemToSvg returns valid SVG string', () => {

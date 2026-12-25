@@ -25,7 +25,7 @@ This project was developed with AI assistance (Mistral Vibe, an AI coding agent)
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **318 unit tests**: Comprehensive test coverage of all engines, scales, exports, and telemetry.
+- **343 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, and regression guards.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
 
 ## Measured Telemetry Across All 6 Presets
@@ -34,12 +34,12 @@ All values below are real measurements from the deterministic pipeline at full r
 
 | Preset | Engine | Scale | Entropy (bits) | Harmony | Symmetry | Consonance | Notes | MIDI bytes | FNV-1a |
 |---|---|---|---|---|---|---|---|---|---|
-| Cathedral Stained Glass Fugue | Voronoi | Baroque Minor | 7.27 | 100 (complementary) | 80 | 67% | 36 | 368 | `c151749b` |
-| Coral Reef Pulse | Reaction-Diffusion | Lydian | 1.08 | 45 (analogous) | 97 | 64% | 33 | 340 | `49f3efd8` |
-| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 0.26 | 45 (analogous) | 98 | 55% | 53 | 503 | `82084d2b` |
-| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 0.63 | 100 (complementary) | 100 | 100% | 21 | 240 | `b203cc0e` |
-| Aurora Labyrinth Nocturne | Reaction-Diffusion | Dorian | 4.74 | 100 (split-complementary) | 96 | 94% | 28 | 303 | `742b50b9` |
-| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.57 | 100 (complementary) | 83 | 81% | 36 | 369 | `0ca8e2d2` |
+| Cathedral Stained Glass Fugue | Voronoi | Baroque Minor | 7.27 | 100 (complementary) | 80 | 50% | 36 | 368 | `16f2540d` |
+| Coral Reef Pulse | Reaction-Diffusion | Lydian | 6.23 | 100 (complementary) | 86 | 72% | 36 | 367 | `ccec463a` |
+| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 2.84 | 36 (split-complementary) | 89 | 61% | 56 | 527 | `e5f85061` |
+| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 2.17 | 100 (complementary) | 96 | 92% | 26 | 282 | `7a691abf` |
+| Aurora Labyrinth Nocturne | Reaction-Diffusion | Dorian | 6.21 | 100 (complementary) | 91 | 53% | 36 | 369 | `b7b4f80d` |
+| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.68 | 100 (complementary) | 83 | 86% | 36 | 369 | `5d595333` |
 
 ### Telemetry Metric Definitions
 
@@ -104,15 +104,15 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-318 tests passing (0 failures)
+343 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
 - Color utilities (HSL/RGB conversion, luminance, palettes)
-- Reaction-diffusion (bounds, finiteness, determinism, mass stability, paint seeds)
-- Voronoi (label validity, Lloyd relaxation convergence, extra seeds, borders)
-- L-system (string expansion, segment structure, determinism, taper, brackets)
-- Epicycles (frequency/amplitude/phase validity, path closure, determinism)
+- Reaction-diffusion (bounds, finiteness, determinism, mass stability, paint seeds, v-range normalization)
+- Voronoi (label validity, Lloyd relaxation convergence, extra seeds, borders, balanced cell ratios)
+- L-system (string expansion, segment structure, determinism, taper, brackets, leaf generation)
+- Epicycles (frequency/amplitude/phase validity, path closure, determinism, harmonic richness)
 - Scale quantization (every emitted note belongs to the chosen scale, all 5 scales)
 - Feature extraction (radial and scanline modes, luminance/contrast/symmetry bounds)
 - Score composition (voice ranges, velocity bounds, determinism, sorting)
@@ -122,9 +122,10 @@ Coverage areas:
 - Symmetry index (bilateral mirror, radial point-reflection, bounds)
 - Rule of thirds (weight distribution, center vs thirds balance)
 - MIDI binary format (MThd/MTrk headers, VLQ encoding, track length, determinism)
-- SVG export (valid markup, deterministic output, all 3 vector engines)
+- SVG export (valid markup, deterministic output, exact Voronoi polygons via half-plane clipping)
 - Composition JSON (structure, deterministic hash)
 - All 6 presets (generation, sonification, telemetry, fingerprint reproducibility)
+- Regression guards (Voronoi polygon export, Kyoto lushness, Coral entropy, Celestial coverage, Lloyd balance, click-free audio)
 - Full pipeline determinism (same seed = same fingerprint = same MIDI bytes)
 ```
 
@@ -149,7 +150,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (318 tests)
+# Run tests (343 tests)
 npm test
 
 # Run static checks
@@ -185,14 +186,16 @@ chromafugue-innovart/
       presets.js              6 curated presets
       export.js               PNG/SVG/MIDI/JSON exporters
   tests/
-    prng.test.mjs             48 tests
-    generators.test.mjs       95 tests
-    sonifier.test.mjs         78 tests
-    harmony.test.mjs          35 tests
-    presets-export.test.mjs   62 tests
+    prng.test.mjs             42 tests
+    generators.test.mjs       88 tests
+    sonifier.test.mjs         66 tests
+    harmony.test.mjs          39 tests
+    presets-export.test.mjs   85 tests
+    regression.test.mjs       23 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server
+    measure.mjs               Preset telemetry measurement
 ```
 
 ## Contact

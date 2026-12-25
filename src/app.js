@@ -90,42 +90,42 @@ function cacheDom() {
 
 const ENGINE_PARAMS = {
   'reaction-diffusion': [
-    { key: 'iterations', label: 'Iterations', min: 500, max: 8000, step: 100, default: 3000 },
-    { key: 'f', label: 'Feed (f)', min: 0.01, max: 0.1, step: 0.001, default: 0.0545 },
-    { key: 'k', label: 'Kill (k)', min: 0.03, max: 0.07, step: 0.001, default: 0.062 },
-    { key: 'seedCount', label: 'Seed Blobs', min: 5, max: 120, step: 1, default: 60 },
+    { key: 'iterations', label: 'Iterations', min: 500, max: 8000, step: 100, default: 5000 },
+    { key: 'f', label: 'Feed (f)', min: 0.01, max: 0.1, step: 0.001, default: 0.037 },
+    { key: 'k', label: 'Kill (k)', min: 0.03, max: 0.07, step: 0.001, default: 0.06 },
+    { key: 'seedCount', label: 'Seed Blobs', min: 5, max: 120, step: 1, default: 80 },
   ],
   voronoi: [
     { key: 'cellCount', label: 'Cells', min: 8, max: 120, step: 1, default: 48 },
-    { key: 'lloydSteps', label: 'Lloyd Steps', min: 0, max: 8, step: 1, default: 4 },
+    { key: 'lloydSteps', label: 'Lloyd Steps', min: 0, max: 16, step: 1, default: 12 },
     { key: 'borderWidth', label: 'Lead Width', min: 1, max: 6, step: 1, default: 2, render: true },
   ],
   lsystem: [
-    { key: 'iterations', label: 'Iterations', min: 1, max: 7, step: 1, default: 5 },
-    { key: 'angle', label: 'Branch Angle', min: 5, max: 60, step: 1, default: 22 },
-    { key: 'curl', label: 'Organic Curl', min: 0, max: 0.5, step: 0.01, default: 0.15 },
-    { key: 'taper', label: 'Stroke Taper', min: 0.3, max: 0.95, step: 0.01, default: 0.72 },
+    { key: 'iterations', label: 'Iterations', min: 1, max: 7, step: 1, default: 6 },
+    { key: 'angle', label: 'Branch Angle', min: 5, max: 60, step: 1, default: 18 },
+    { key: 'curl', label: 'Organic Curl', min: 0, max: 0.5, step: 0.01, default: 0.12 },
+    { key: 'taper', label: 'Stroke Taper', min: 0.3, max: 0.95, step: 0.01, default: 0.78 },
   ],
   epicycles: [
-    { key: 'epicycleCount', label: 'Epicycles', min: 2, max: 20, step: 1, default: 10 },
-    { key: 'points', label: 'Points', min: 128, max: 2048, step: 128, default: 720 },
-    { key: 'baseRadius', label: 'Base Radius', min: 40, max: 200, step: 5, default: 120 },
+    { key: 'epicycleCount', label: 'Epicycles', min: 2, max: 20, step: 1, default: 14 },
+    { key: 'points', label: 'Points', min: 128, max: 2048, step: 128, default: 1024 },
+    { key: 'baseRadius', label: 'Base Radius', min: 40, max: 200, step: 5, default: 160 },
     { key: 'harmonicBase', label: 'Harmonic Base', min: 1, max: 5, step: 1, default: 1 },
   ],
 };
 
 const ENGINE_DEFAULT_PARAMS = {
-  'reaction-diffusion': { iterations: 3000, f: 0.0545, k: 0.062, Du: 0.16, Dv: 0.08, seedCount: 60 },
-  voronoi: { cellCount: 48, lloydSteps: 4 },
-  lsystem: { iterations: 5, angle: 22, axiom: 'X', rules: { X: 'F[+X]F[-X]+X', F: 'FF' }, curl: 0.15, taper: 0.72, stepLength: 6 },
-  epicycles: { epicycleCount: 10, points: 720, baseRadius: 120, harmonicBase: 1 },
+  'reaction-diffusion': { iterations: 5000, f: 0.037, k: 0.06, Du: 0.16, Dv: 0.08, seedCount: 80 },
+  voronoi: { cellCount: 48, lloydSteps: 12 },
+  lsystem: { iterations: 6, angle: 18, axiom: 'X', rules: { X: 'FL[+X]FL[-X]+FX', F: 'FF' }, curl: 0.12, taper: 0.78, stepLength: 5 },
+  epicycles: { epicycleCount: 14, points: 1024, baseRadius: 160, harmonicBase: 1 },
 };
 
 const ENGINE_DEFAULT_RENDER = {
   'reaction-diffusion': { palette: 'coral', baseHue: 0 },
   voronoi: { palette: 'jewel', baseHue: 0, borderWidth: 2 },
-  lsystem: { inkColor: [25, 20, 35], paperColor: [242, 236, 224] },
-  epicycles: { showRings: true, ringColor: [60, 60, 100], traceColor: [255, 220, 100], bgColor: [8, 8, 24], glowIntensity: 0.8 },
+  lsystem: { inkColor: [25, 20, 35], paperColor: [242, 236, 224], washiWash: 14 },
+  epicycles: { showRings: true, ringColor: [60, 60, 100], traceColor: [255, 220, 100], bgColor: [8, 8, 24], glowIntensity: 1.0 },
 };
 
 // ---------------------------------------------------------------------------
@@ -646,12 +646,35 @@ function stopPlayback() {
   dom['play-label'].textContent = 'Play';
   dom['now-playing'].textContent = '';
 
+  // Click-free stop: ramp masterGain to near-zero over 20ms before stopping sources
+  if (state.audioCtx && state.masterGain) {
+    const now = state.audioCtx.currentTime;
+    const g = state.masterGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0.0001, now + 0.02);
+  }
+
   for (const src of state.scheduledSources) {
     try {
-      if (typeof src.stop === 'function') src.stop();
+      if (typeof src.stop === 'function') {
+        if (src instanceof OscillatorNode || src instanceof AudioBufferSourceNode) {
+          // Delay stop until after the gain ramp completes
+          src.stop(state.audioCtx ? state.audioCtx.currentTime + 0.025 : 0);
+        } else {
+          src.stop();
+        }
+      }
     } catch { /* already stopped */ }
   }
   state.scheduledSources = [];
+
+  // Restore masterGain for next playback
+  if (state.audioCtx && state.masterGain) {
+    const restoreTime = state.audioCtx.currentTime + 0.03;
+    state.masterGain.gain.setValueAtTime(0.0001, restoreTime);
+    state.masterGain.gain.linearRampToValueAtTime(state.volume, restoreTime + 0.01);
+  }
 
   const playhead = document.getElementById('playhead');
   if (playhead) playhead.setAttribute('opacity', '0');

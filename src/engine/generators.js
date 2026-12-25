@@ -203,10 +203,23 @@ export function renderReactionDiffusion(rd, palette = 'coral', baseHue = 0) {
   const pixels = new Uint8ClampedArray(width * height * 4);
   const colors = paletteColors(palette, baseHue, 16, 0.75, 0.5);
 
+  // Compute v dynamic range for normalization so the full palette is used
+  let vMin = Infinity;
+  let vMax = -Infinity;
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] < vMin) vMin = v[i];
+    if (v[i] > vMax) vMax = v[i];
+  }
+  const vRange = vMax - vMin;
+  const normalize = vMax > 0.05 && vRange > 0.001;
+
   for (let i = 0; i < width * height; i++) {
-    const vVal = clamp(v[i], 0, 1);
+    let vVal = clamp(v[i], 0, 1);
+    if (normalize) {
+      vVal = clamp((v[i] - vMin) / vRange, 0, 1);
+    }
     // Map v to palette index with smooth blending
-    const t = smoothstep(vVal * 1.5);
+    const t = smoothstep(vVal);
     const ci = Math.floor(t * (colors.length - 1));
     const cf = t * (colors.length - 1) - ci;
     const c0 = colors[ci];
@@ -214,8 +227,8 @@ export function renderReactionDiffusion(rd, palette = 'coral', baseHue = 0) {
     const r = lerp(c0[0], c1[0], cf);
     const g = lerp(c0[1], c1[1], cf);
     const b = lerp(c0[2], c1[2], cf);
-    // Darken low-v areas for depth
-    const shade = 0.3 + 0.7 * smoothstep(vVal * 2);
+    // Depth shading: richer mid-tones, less aggressive darkening
+    const shade = 0.55 + 0.45 * smoothstep(vVal);
     pixels[i * 4] = r * shade;
     pixels[i * 4 + 1] = g * shade;
     pixels[i * 4 + 2] = b * shade;
@@ -494,15 +507,28 @@ export function lsystem(params) {
 
 /**
  * Render L-system segments to RGBA pixels (ink on paper style).
+ * Includes a subtle deterministic washi-paper tonal wash for visual richness.
  */
-export function renderLSystem(ls, width = 400, height = 400, inkColor = [30, 25, 40], paperColor = [245, 240, 230]) {
+export function renderLSystem(ls, width = 400, height = 400, inkColor = [30, 25, 40], paperColor = [245, 240, 230], washiWash = 0) {
   const pixels = new Uint8ClampedArray(width * height * 4);
-  // Fill paper
-  for (let i = 0; i < width * height; i++) {
-    pixels[i * 4] = paperColor[0];
-    pixels[i * 4 + 1] = paperColor[1];
-    pixels[i * 4 + 2] = paperColor[2];
-    pixels[i * 4 + 3] = 255;
+  // Fill paper with optional subtle washi tonal wash (deterministic)
+  if (washiWash > 0) {
+    const washRng = createRng(width * 7919 + height * 104729 + 17);
+    for (let i = 0; i < width * height; i++) {
+      const wash = washRng.range(-washiWash, washiWash);
+      const fiber = washRng.range(-washiWash * 0.5, washiWash * 0.5);
+      pixels[i * 4] = clamp(paperColor[0] + wash, 0, 255);
+      pixels[i * 4 + 1] = clamp(paperColor[1] + wash + fiber, 0, 255);
+      pixels[i * 4 + 2] = clamp(paperColor[2] + wash * 0.7 - fiber, 0, 255);
+      pixels[i * 4 + 3] = 255;
+    }
+  } else {
+    for (let i = 0; i < width * height; i++) {
+      pixels[i * 4] = paperColor[0];
+      pixels[i * 4 + 1] = paperColor[1];
+      pixels[i * 4 + 2] = paperColor[2];
+      pixels[i * 4 + 3] = 255;
+    }
   }
 
   const { segments, leaves, bounds } = ls;
@@ -522,14 +548,51 @@ export function renderLSystem(ls, width = 400, height = 400, inkColor = [30, 25,
     drawThickLine(pixels, width, height, x1, y1, x2, y2, w, inkColor);
   }
 
-  // Draw leaves as small filled ellipses
+  // Draw leaves as painted botanical blossoms (layered ellipses with veining)
   for (const leaf of leaves) {
     const [lx, ly] = toPx(leaf.x, leaf.y);
-    const r = leaf.size * scale * 0.3;
-    drawFilledCircle(pixels, width, height, lx, ly, r, inkColor);
+    const r = Math.max(1.5, leaf.size * scale * 0.35);
+    const angleRad = (leaf.angle * Math.PI) / 180;
+    drawBotanicalLeaf(pixels, width, height, lx, ly, r, angleRad, inkColor);
   }
 
   return { pixels, width, height };
+}
+
+/**
+ * Draw a painted botanical leaf/blossom: layered ellipses with a subtle vein.
+ * Creates a rich ink-wash effect rather than a flat circle.
+ */
+function drawBotanicalLeaf(pixels, width, height, cx, cy, r, angleRad, color) {
+  const cosA = Math.cos(angleRad);
+  const sinA = Math.sin(angleRad);
+  // Outer glow (lighter ink wash)
+  const outerR = r * 1.6;
+  const minX = Math.max(0, Math.floor(cx - outerR));
+  const maxX = Math.min(width - 1, Math.ceil(cx + outerR));
+  const minY = Math.max(0, Math.floor(cy - outerR));
+  const maxY = Math.min(height - 1, Math.ceil(cy + outerR));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      // Rotate into leaf-local coordinates
+      const lx = dx * cosA + dy * sinA;
+      const ly = -dx * sinA + dy * cosA;
+      // Elliptical leaf shape: wider along the branch direction
+      const elliptical = (lx * lx) / (r * r * 2.2) + (ly * ly) / (r * r * 0.8);
+      if (elliptical <= 1) {
+        const dist = Math.sqrt(elliptical);
+        // Layered alpha: dark center vein, softer edges
+        const vein = Math.abs(ly) < r * 0.15 ? 0.3 : 0;
+        const alpha = clamp((1 - dist * 0.7) + vein, 0, 1) * 0.85;
+        const o = (y * width + x) * 4;
+        pixels[o] = lerp(pixels[o], color[0], alpha);
+        pixels[o + 1] = lerp(pixels[o + 1], color[1], alpha);
+        pixels[o + 2] = lerp(pixels[o + 2], color[2], alpha);
+      }
+    }
+  }
 }
 
 function drawThickLine(pixels, width, height, x1, y1, x2, y2, lineWidth, color) {
@@ -610,15 +673,16 @@ export function epicycles(params) {
   const epicyclesList = [];
 
   // Build harmonic series: frequencies are integer multiples, amplitudes decay
+  // Using a slower decay (1/sqrt(f)) for richer visual complexity
   for (let i = 0; i < epicycleCount; i++) {
     const freq = (i + 1) * harmonicBase;
-    // Amplitude follows 1/f decay with some randomness for organic feel
-    const amp = (baseRadius / freq) * rng.range(0.7, 1.3);
+    // Amplitude follows 1/sqrt(f) decay with randomness for organic richness
+    const amp = (baseRadius / Math.sqrt(freq)) * rng.range(0.6, 1.4);
     const phase = rng.range(0, Math.PI * 2);
     epicyclesList.push({ freq, amp, phase });
   }
 
-  // Sort by frequency descending (largest slowest circle first)
+  // Sort by frequency ascending (largest slowest circle first)
   epicyclesList.sort((a, b) => a.freq - b.freq);
 
   // Trace the path
@@ -654,6 +718,7 @@ export function epicycles(params) {
 
 /**
  * Render epicycle spirograph to RGBA pixels with optional visible rings.
+ * Features layered luminous trails, orbit glow, and multi-harmonic ring display.
  */
 export function renderEpicycles(ep, width = 400, height = 400, options = {}) {
   const {
@@ -666,57 +731,124 @@ export function renderEpicycles(ep, width = 400, height = 400, options = {}) {
   } = options;
 
   const pixels = new Uint8ClampedArray(width * height * 4);
-  // Background
-  for (let i = 0; i < width * height; i++) {
-    pixels[i * 4] = bgColor[0];
-    pixels[i * 4 + 1] = bgColor[1];
-    pixels[i * 4 + 2] = bgColor[2];
-    pixels[i * 4 + 3] = 255;
-  }
-
+  // Background with subtle radial gradient (deep space vignette)
   const cx = width / 2;
   const cy = height / 2;
+  const maxDist = Math.sqrt(cx * cx + cy * cy);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy) / maxDist;
+      const vignette = 1 - dist * 0.4;
+      const o = (y * width + x) * 4;
+      pixels[o] = clamp(bgColor[0] * vignette + 4 * (1 - dist), 0, 255);
+      pixels[o + 1] = clamp(bgColor[1] * vignette + 4 * (1 - dist), 0, 255);
+      pixels[o + 2] = clamp(bgColor[2] * vignette + 12 * (1 - dist), 0, 255);
+      pixels[o + 3] = 255;
+    }
+  }
+
   const bw = ep.bounds.maxX - ep.bounds.minX || 1;
   const bh = ep.bounds.maxY - ep.bounds.minY || 1;
-  const scale = Math.min((width - 60) / bw, (height - 60) / bh);
+  const scale = Math.min((width - 40) / bw, (height - 40) / bh);
 
   const toPx = (p) => [cx + p.x * scale, cy + p.y * scale];
 
-  // Draw epicycle rings if requested
+  // Draw epicycle rings if requested - multi-harmonic layered rings
   if (showRings) {
     let rx = cx, ry = cy;
     const t = time * Math.PI * 2;
-    for (const e of ep.epicycles) {
+    for (let ei = 0; ei < ep.epicycles.length; ei++) {
+      const e = ep.epicycles[ei];
       const r = e.amp * scale;
-      drawCircleOutline(pixels, width, height, rx, ry, r, ringColor);
+      // Layered ring: bright core + soft outer glow
+      const ringHue = 230 + (ei / ep.epicycles.length) * 80;
+      const [rr, rg, rb] = hslToRgb(ringHue, 0.5, 0.55);
+      drawCircleOutline(pixels, width, height, rx, ry, r, [rr, rg, rb]);
+      // Soft glow ring
+      if (glowIntensity > 0) {
+        drawCircleOutlineGlow(pixels, width, height, rx, ry, r, [rr * 0.3, rg * 0.3, rb * 0.5], 2);
+      }
       const angle = e.freq * t + e.phase;
       rx += Math.cos(angle) * r;
       ry += Math.sin(angle) * r;
     }
   }
 
-  // Draw the traced path with glow
+  // Draw the traced path with multi-layered luminous trails
   const n = ep.points.length;
+  // Layer 1: wide soft outer glow
+  if (glowIntensity > 0) {
+    for (let i = 0; i < n; i++) {
+      const p0 = ep.points[i];
+      const p1 = ep.points[(i + 1) % n];
+      const [x1, y1] = toPx(p0);
+      const [x2, y2] = toPx(p1);
+      const hue = (i / n) * 80 + 35;
+      const [r, g, b] = hslToRgb(hue, 0.85, 0.55);
+      drawThickLine(pixels, width, height, x1, y1, x2, y2, 6, [
+        r * glowIntensity * 0.15,
+        g * glowIntensity * 0.15,
+        b * glowIntensity * 0.2,
+      ]);
+    }
+  }
+  // Layer 2: medium glow
+  if (glowIntensity > 0) {
+    for (let i = 0; i < n; i++) {
+      const p0 = ep.points[i];
+      const p1 = ep.points[(i + 1) % n];
+      const [x1, y1] = toPx(p0);
+      const [x2, y2] = toPx(p1);
+      const hue = (i / n) * 80 + 35;
+      const [r, g, b] = hslToRgb(hue, 0.9, 0.6);
+      drawThickLine(pixels, width, height, x1, y1, x2, y2, 3, [
+        r * glowIntensity * 0.4,
+        g * glowIntensity * 0.4,
+        b * glowIntensity * 0.45,
+      ]);
+    }
+  }
+  // Layer 3: bright core trace
   for (let i = 0; i < n; i++) {
     const p0 = ep.points[i];
     const p1 = ep.points[(i + 1) % n];
     const [x1, y1] = toPx(p0);
     const [x2, y2] = toPx(p1);
-    // Color shifts along the path for a luminous gradient
-    const hue = (i / n) * 60 + 40; // gold-to-orange range
-    const [r, g, b] = hslToRgb(hue, 0.9, 0.6);
+    const hue = (i / n) * 80 + 35; // gold-to-orange range
+    const [r, g, b] = hslToRgb(hue, 0.95, 0.65);
     drawThickLine(pixels, width, height, x1, y1, x2, y2, 1.5, [r, g, b]);
-    // Glow pass
-    if (glowIntensity > 0) {
-      drawThickLine(pixels, width, height, x1, y1, x2, y2, 4, [
-        r * glowIntensity * 0.3,
-        g * glowIntensity * 0.3,
-        b * glowIntensity * 0.3,
-      ]);
-    }
+  }
+
+  // Draw bright head marker at current time position
+  if (time > 0) {
+    const headIdx = Math.floor(time * n) % n;
+    const hp = ep.points[headIdx];
+    const [hx, hy] = toPx(hp);
+    drawFilledCircle(pixels, width, height, hx, hy, 4, [255, 255, 200]);
+    drawFilledCircle(pixels, width, height, hx, hy, 7, [255, 220, 100]);
   }
 
   return { pixels, width, height };
+}
+
+function drawCircleOutlineGlow(pixels, width, height, cx, cy, r, color, thickness) {
+  const steps = Math.max(32, Math.floor(r * 4));
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    for (let t = -thickness; t <= thickness; t++) {
+      const x = Math.round(cx + Math.cos(a) * (r + t));
+      const y = Math.round(cy + Math.sin(a) * (r + t));
+      if (x >= 0 && x < width && y >= 0 && y < height) {
+        const o = (y * width + x) * 4;
+        const alpha = 1 - Math.abs(t) / (thickness + 1);
+        pixels[o] = lerp(pixels[o], color[0], alpha * 0.5);
+        pixels[o + 1] = lerp(pixels[o + 1], color[1], alpha * 0.5);
+        pixels[o + 2] = lerp(pixels[o + 2], color[2], alpha * 0.5);
+      }
+    }
+  }
 }
 
 function drawCircleOutline(pixels, width, height, cx, cy, r, color) {
@@ -763,7 +895,7 @@ export function generateArtwork(engine, params, renderOptions = {}) {
     }
     case 'lsystem': {
       const ls = lsystem(params);
-      const rendered = renderLSystem(ls, width, height, renderOptions.inkColor, renderOptions.paperColor);
+      const rendered = renderLSystem(ls, width, height, renderOptions.inkColor, renderOptions.paperColor, renderOptions.washiWash || 0);
       return { ...rendered, meta: { engine, lsystem: ls, params } };
     }
     case 'epicycles': {

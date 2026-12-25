@@ -636,10 +636,10 @@ test('renderEpicycles background color present', () => {
   const ep = epicycles({ seed: 1, epicycleCount: 3, points: 32 });
   const bg = [10, 10, 25];
   const r = renderEpicycles(ep, 50, 50, { bgColor: bg, glowIntensity: 0 });
-  // Corner should be background
-  assert.equal(r.pixels[0], bg[0]);
-  assert.equal(r.pixels[1], bg[1]);
-  assert.equal(r.pixels[2], bg[2]);
+  // Corner should be close to background (within vignette tolerance)
+  assert.ok(Math.abs(r.pixels[0] - bg[0]) <= 8, `corner R ${r.pixels[0]} vs bg ${bg[0]}`);
+  assert.ok(Math.abs(r.pixels[1] - bg[1]) <= 8, `corner G ${r.pixels[1]} vs bg ${bg[1]}`);
+  assert.ok(Math.abs(r.pixels[2] - bg[2]) <= 16, `corner B ${r.pixels[2]} vs bg ${bg[2]}`);
 });
 
 test('renderEpicycles alpha is 255', () => {

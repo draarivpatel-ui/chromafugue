@@ -65,10 +65,11 @@ src/
     harmony.js          Entropy, harmony, symmetry, rule-of-thirds telemetry
     presets.js          6 curated art-music presets
     export.js           MIDI binary, SVG vector, composition JSON, PNG upscale
-tests/                  318 deterministic Node unit tests
+tests/                  343 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
+  measure.mjs           Telemetry measurement for all 6 presets
 ```
 
 ## Quick Start
@@ -89,7 +90,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 318 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 343 unit tests.
 
 ## Browser Support
 
