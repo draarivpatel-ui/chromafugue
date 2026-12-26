@@ -12,7 +12,18 @@ import { buildMidi } from '../src/engine/export.js';
 const CANVAS = 480;
 const RD_SIZE = 240;
 
-console.log('| Preset | Engine | Scale | Entropy | Harmony | Symmetry | Consonance | Notes | MIDI bytes | FNV-1a |');
+const ENGINE_LABELS = {
+  voronoi: 'Voronoi',
+  'reaction-diffusion': 'Reaction-Diffusion',
+  lsystem: 'L-System',
+  epicycles: 'Epicycles',
+};
+
+const HARMONY_LABELS = {
+  splitComplementary: 'split-complementary',
+};
+
+console.log('| Preset | Engine | Scale | Entropy (bits) | Harmony | Symmetry | Consonance | Notes | MIDI bytes | FNV-1a |');
 console.log('|---|---|---|---|---|---|---|---|---|---|');
 
 for (const preset of PRESETS) {
@@ -43,9 +54,12 @@ for (const preset of PRESETS) {
   const total = art.pixels.length / 4;
   const coverage = ((total - maxCount) / total * 100).toFixed(1);
 
+  const engineLabel = ENGINE_LABELS[preset.engine] || preset.engine;
+  const harmonyLabel = HARMONY_LABELS[t.harmonyType] || t.harmonyType;
+
   console.log(
-    `| ${preset.name} | ${preset.engine} | ${preset.scaleName} | ` +
-    `${t.entropy} | ${t.harmonyScore} (${t.harmonyType}) | ${t.symmetryIndex} | ` +
+    `| ${preset.name} | ${engineLabel} | ${preset.scaleName} | ` +
+    `${t.entropy} | ${t.harmonyScore} (${harmonyLabel}) | ${t.symmetryIndex} | ` +
     `${t.consonanceRatio}% | ${score.notes.length} | ${midi.length} | \`${t.fingerprint}\` | ` +
     `coverage=${coverage}% distinctColors=${colorCounts.size}`
   );
