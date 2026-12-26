@@ -1,8 +1,7 @@
 /* ChromaFugue Service Worker */
-/* Scoped cache: chromafugue-v2 prefix only. Offline-first. */
+/* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_PREFIX = 'chromafugue-v2';
-const CACHE_NAME = `${CACHE_PREFIX}-static`;
+const CACHE_NAME = 'chromafugue-v3-static';
 
 const PRECACHE_URLS = [
   './',
@@ -30,7 +29,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .filter((key) => key.startsWith('chromafugue-') && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )

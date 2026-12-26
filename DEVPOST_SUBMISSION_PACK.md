@@ -144,7 +144,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v2` cache prefix
+- Service worker uses `chromafugue-v3` cache prefix
 
 ## How to Run
 

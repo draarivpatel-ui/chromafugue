@@ -1,7 +1,7 @@
 /**
  * ChromaFugue Application
  * Main UI controller: canvas rendering, Web Audio playback,
- * parameter binding, exports, guided demo, theme toggle.
+ * parameter binding, exports, interactive walkthrough, theme toggle.
  */
 
 import { generateArtwork, artworkFingerprint, PALETTES } from './engine/generators.js';
@@ -392,6 +392,7 @@ function generate() {
   updateTelemetryUI();
   renderPianoRoll();
   dom['play-btn'].disabled = false;
+  updateNowPlayingIdle();
 }
 
 function drawArtwork() {
@@ -521,6 +522,18 @@ function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+function midiToNoteName(midi) {
+  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  return names[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function updateNowPlayingIdle() {
+  if (state.isPlaying) return;
+  const rootName = midiToNoteName(state.rootMidi);
+  const mode = state.fugalMode ? 'Fugue' : 'Parallel';
+  dom['now-playing'].textContent = `${rootName} ${state.scaleName} | ${state.tempo} BPM | ${mode}`;
+}
+
 function playNote(ctx, destination, note, startTime, beatDuration) {
   const freq = midiToFreq(note.midi);
   const duration = note.durationBeats * beatDuration;
@@ -647,7 +660,7 @@ function stopPlayback() {
   dom['play-btn'].classList.remove('playing');
   dom['play-icon'].innerHTML = '&#9654;';
   dom['play-label'].textContent = 'Play';
-  dom['now-playing'].textContent = '';
+  updateNowPlayingIdle();
 
   // Click-free stop: ramp masterGain to near-zero over 20ms before stopping sources
   if (state.audioCtx && state.masterGain) {
@@ -830,7 +843,7 @@ function exportJson() {
 }
 
 // ---------------------------------------------------------------------------
-// Guided demo (6-step docked tour)
+// Interactive walkthrough (6-step docked tour)
 // ---------------------------------------------------------------------------
 
 const DEMO_STEPS = [

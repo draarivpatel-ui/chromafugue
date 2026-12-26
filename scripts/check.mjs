@@ -2,7 +2,7 @@
 /**
  * ChromaFugue static checks.
  * Validates: syntax, zero external runtime URLs, zero Math.random(),
- * zero /Users/ paths, zero em/en dashes in docs/UI, 0-byte .nojekyll,
+ * zero absolute filesystem paths, zero em/en dashes in docs/UI, 0-byte .nojekyll,
  * MIT LICENSE, ES module named-import verification.
  */
 
@@ -137,9 +137,9 @@ for (const file of allJsFiles) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Zero /Users/ paths
+// 4. Zero absolute filesystem paths
 // ---------------------------------------------------------------------------
-console.log('\n4. Zero /Users/ paths:');
+console.log('\n4. Zero absolute filesystem paths:');
 const allFiles = [
   ...walkDir(join(ROOT, 'src'), ['.js']),
   ...walkDir(join(ROOT, 'tests'), ['.mjs']),
@@ -159,14 +159,14 @@ for (const file of allFiles) {
   const rel = relative(ROOT, file);
   // Skip this check script itself (it contains the detection string)
   if (rel === 'scripts/check.mjs') {
-    pass(`no /Users/ paths: ${rel} (self, skipped)`);
+    pass(`no absolute paths: ${rel} (self, skipped)`);
     continue;
   }
   const content = readFileSync(file, 'utf-8');
   if (content.includes(userPathStr)) {
-    fail(`/Users/ path found in ${rel}`);
+    fail(`absolute path found in ${rel}`);
   } else {
-    pass(`no /Users/ paths: ${rel}`);
+    pass(`no absolute paths: ${rel}`);
   }
 }
 
@@ -361,10 +361,10 @@ console.log('\n11. Service worker cache prefix:');
 const swPath = join(ROOT, 'sw.js');
 if (existsSync(swPath)) {
   const swContent = readFileSync(swPath, 'utf-8');
-  if (swContent.includes('chromafugue-v2')) {
-    pass('sw.js uses chromafugue-v2 cache prefix');
+  if (swContent.includes('chromafugue-v3')) {
+    pass('sw.js uses chromafugue-v3 cache prefix');
   } else {
-    fail('sw.js missing chromafugue-v2 cache prefix');
+    fail('sw.js missing chromafugue-v3 cache prefix');
   }
 }
 

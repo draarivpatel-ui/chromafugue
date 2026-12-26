@@ -8,13 +8,13 @@
   --bg-input: #2d2540;
   --text: #f0ecf7;
   --text-dim: #b0a8c4;
-  --text-faint: #7a7290;
+  --text-faint: #9a8cb8;
   --accent: #9b7ede;
   --accent-strong: #b79df0;
   --accent-contrast: #12101a;
   --gold: #e8b04b;
-  --border: #3a3150;
-  --border-strong: #554770;
+  --border: #7e6ca8;
+  --border-strong: #8a78b8;
   --danger: #e06c75;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
   --radius: 10px;
@@ -30,14 +30,15 @@
   --bg-input: #e0d8f0;
   --text: #1a1422;
   --text-dim: #4a4058;
-  --text-faint: #7a7090;
+  --text-faint: #625878;
   --accent: #6b4fc4;
   --accent-strong: #5538b8;
   --accent-contrast: #ffffff;
-  --gold: #b8860b;
-  --border: #d0c8e0;
-  --border-strong: #b0a4c8;
+  --gold: #7a5a05;
+  --border: #7e7498;
+  --border-strong: #726888;
   --shadow: 0 4px 24px rgba(80, 60, 120, 0.12);
+  --danger: #a82e3a;
 }
 
 *, *::before, *::after {
@@ -472,7 +473,6 @@ body {
   font-size: 0.8rem;
   color: var(--text-faint);
   font-family: var(--font-mono);
-  white-space: nowrap;
 }
 
 /* Piano roll */
@@ -548,7 +548,7 @@ body {
   color: var(--gold);
 }
 
-/* Guided demo dock */
+/* Interactive walkthrough dock */
 .demo-dock {
   position: fixed;
   bottom: 24px;

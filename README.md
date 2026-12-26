@@ -65,7 +65,7 @@ The exact subject/answer transposition (+4 scale degrees, a diatonic fifth) and 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v2 cache prefix)
+sw.js                   Service worker (chromafugue-v3 cache prefix)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
