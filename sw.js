@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
-/* Scoped cache: chromafugue-v1 prefix only. Offline-first. */
+/* Scoped cache: chromafugue-v2 prefix only. Offline-first. */
 
-const CACHE_PREFIX = 'chromafugue-v1';
+const CACHE_PREFIX = 'chromafugue-v2';
 const CACHE_NAME = `${CACHE_PREFIX}-static`;
 
 const PRECACHE_URLS = [

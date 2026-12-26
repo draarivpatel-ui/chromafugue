@@ -12,7 +12,10 @@ import {
   extractFeatures,
   quantizeToScale,
   isNoteInScale,
+  transposeDiatonic,
+  fitToVoiceRange,
   composeScore,
+  composeFugalScore,
   consonanceRatio,
   sonify,
 } from '../src/engine/sonifier.js';
@@ -579,6 +582,285 @@ test('sonify all scales produce valid notes', () => {
   for (const scaleName of SCALE_NAMES) {
     const { score } = sonify(art.pixels, 50, 50, { beats: 8, seed: 1, scaleName, rootMidi: 60 });
     const scale = SCALES[scaleName];
+    for (const note of score.notes) {
+      assert.ok(isNoteInScale(note.midi, scale, 60), `${scaleName}: ${note.midi} not in scale`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// transposeDiatonic
+// ---------------------------------------------------------------------------
+
+test('transposeDiatonic up 4 degrees from root gives diatonic fifth', () => {
+  // C Dorian: C D Eb F G A Bb -> [0,2,3,5,7,9,10]
+  // C (degree 0) + 4 degrees = G (degree 4) = 7 semitones up
+  const scale = SCALES['Dorian'];
+  const result = transposeDiatonic(60, scale, 60, 4);
+  assert.equal(result, 67); // G4
+  assert.ok(isNoteInScale(result, scale, 60));
+});
+
+test('transposeDiatonic up 4 degrees wraps across octave boundary', () => {
+  // C Pentatonic: C D E G A -> [0,2,4,7,9]
+  // A (degree 4, midi 69) + 4 degrees = degree 8 = G above octave = 79
+  const scale = SCALES['Pentatonic Major'];
+  const result = transposeDiatonic(69, scale, 60, 4);
+  assert.ok(isNoteInScale(result, scale, 60));
+  // Verify it is exactly 4 scale degrees up
+  const result2 = transposeDiatonic(result, scale, 60, -4);
+  assert.equal(result2, 69);
+});
+
+test('transposeDiatonic down 4 degrees inverts up 4 degrees', () => {
+  const scale = SCALES['Baroque Minor'];
+  for (let midi = 48; midi <= 84; midi++) {
+    if (!isNoteInScale(midi, scale, 60)) continue;
+    const up = transposeDiatonic(midi, scale, 60, 4);
+    const back = transposeDiatonic(up, scale, 60, -4);
+    assert.equal(back, midi, `roundtrip failed for midi ${midi}`);
+  }
+});
+
+test('transposeDiatonic always returns in-scale notes', () => {
+  for (const scaleName of SCALE_NAMES) {
+    const scale = SCALES[scaleName];
+    for (let midi = 36; midi <= 96; midi++) {
+      for (const deg of [-7, -4, -2, 0, 2, 4, 7]) {
+        const result = transposeDiatonic(midi, scale, 60, deg);
+        assert.ok(
+          isNoteInScale(result, scale, 60),
+          `${scaleName}: transposeDiatonic(${midi}, ${deg}) = ${result} not in scale`
+        );
+      }
+    }
+  }
+});
+
+test('transposeDiatonic zero degrees returns same pitch class', () => {
+  const scale = SCALES['Lydian'];
+  const result = transposeDiatonic(64, scale, 60, 0);
+  assert.equal(((result - 64) % 12 + 12) % 12, 0);
+});
+
+// ---------------------------------------------------------------------------
+// fitToVoiceRange
+// ---------------------------------------------------------------------------
+
+test('fitToVoiceRange keeps note in range when already inside', () => {
+  assert.equal(fitToVoiceRange(60, 48, 72), 60);
+});
+
+test('fitToVoiceRange shifts up by octave when below range', () => {
+  const result = fitToVoiceRange(40, 48, 72);
+  assert.ok(result >= 48 && result <= 72);
+  assert.equal(((result - 40) % 12 + 12) % 12, 0); // same pitch class
+});
+
+test('fitToVoiceRange shifts down by octave when above range', () => {
+  const result = fitToVoiceRange(84, 48, 72);
+  assert.ok(result >= 48 && result <= 72);
+  assert.equal(((result - 84) % 12 + 12) % 12, 0); // same pitch class
+});
+
+test('fitToVoiceRange preserves pitch class', () => {
+  for (let midi = 24; midi <= 108; midi++) {
+    const fitted = fitToVoiceRange(midi, 48, 72);
+    assert.ok(fitted >= 48 && fitted <= 72);
+    assert.equal(((fitted - midi) % 12 + 12) % 12, 0);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// composeFugalScore
+// ---------------------------------------------------------------------------
+
+test('composeFugalScore returns fugal metadata', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const score = composeFugalScore(features, { scaleName: 'Dorian', rootMidi: 60, seed: 1 });
+
+  assert.equal(score.fugal, true);
+  assert.ok(score.fugue);
+  assert.ok(Array.isArray(score.fugue.subjectRaw));
+  assert.ok(Array.isArray(score.fugue.answerRaw));
+  assert.equal(score.fugue.subjectRaw.length, score.fugue.answerRaw.length);
+  assert.equal(score.fugue.answerDegrees, 4);
+  assert.ok(score.fugue.entries);
+});
+
+test('fugue staggered voice entries: Voice 2 after Voice 1, Voice 3 after Voice 2, Voice 4 after Voice 3', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const score = composeFugalScore(features, { scaleName: 'Dorian', rootMidi: 60, seed: 1 });
+
+  const { entries } = score.fugue;
+  assert.ok(entries.pad > entries.melody, `pad entry ${entries.pad} should be after melody ${entries.melody}`);
+  assert.ok(entries.bass > entries.pad, `bass entry ${entries.bass} should be after pad ${entries.pad}`);
+  assert.ok(entries.bell > entries.bass, `bell entry ${entries.bell} should be after bass ${entries.bass}`);
+
+  // Verify actual first note start beats match the metadata
+  const firstStart = (voice) => {
+    const vNotes = score.notes.filter((n) => n.voice === voice);
+    return vNotes.length > 0 ? Math.min(...vNotes.map((n) => n.startBeat)) : Infinity;
+  };
+  assert.ok(firstStart('pad') > firstStart('melody'), 'pad first note after melody first note');
+  assert.ok(firstStart('bass') > firstStart('pad'), 'bass first note after pad first note');
+  assert.ok(firstStart('bell') > firstStart('bass'), 'bell first note after bass first note');
+});
+
+test('fugue answer is exact diatonic 5th transposition of subject', () => {
+  const art = generateArtwork('voronoi', { seed: 5, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+
+  for (const scaleName of SCALE_NAMES) {
+    const rootMidi = 60;
+    const scale = SCALES[scaleName];
+    const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
+    const { subjectRaw, answerRaw } = score.fugue;
+
+    assert.equal(subjectRaw.length, answerRaw.length, `${scaleName}: subject/answer length mismatch`);
+    for (let i = 0; i < subjectRaw.length; i++) {
+      const expected = transposeDiatonic(subjectRaw[i], scale, rootMidi, 4);
+      assert.equal(
+        answerRaw[i],
+        expected,
+        `${scaleName}: answer[${i}]=${answerRaw[i]} expected ${expected} (subject[${i}]=${subjectRaw[i]} + 4 degrees)`
+      );
+    }
+  }
+});
+
+test('fugue answer notes in score match subject transposed up 4 scale degrees (pitch class)', () => {
+  const art = generateArtwork('voronoi', { seed: 3, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const rootMidi = 60;
+  const scaleName = 'Baroque Minor';
+  const scale = SCALES[scaleName];
+  const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
+  const { subjectRaw, answerRaw, entries, subjectLength } = score.fugue;
+
+  // Voice 1 subject notes (melody, first subjectLength beats from entry)
+  const melodySubject = score.notes.filter(
+    (n) => n.voice === 'melody' && n.startBeat >= entries.melody && n.startBeat < entries.melody + subjectLength
+  );
+  // Voice 2 answer notes (pad, first subjectLength beats from entry)
+  const padAnswer = score.notes.filter(
+    (n) => n.voice === 'pad' && n.startBeat >= entries.pad && n.startBeat < entries.pad + subjectLength
+  );
+
+  assert.ok(melodySubject.length > 0, 'should have melody subject notes');
+  assert.ok(padAnswer.length > 0, 'should have pad answer notes');
+
+  for (let i = 0; i < subjectRaw.length; i++) {
+    const expectedPC = ((answerRaw[i] % 12) + 12) % 12;
+    // Find the pad answer note at the corresponding beat
+    const answerNote = padAnswer.find((n) => n.startBeat === entries.pad + i);
+    if (answerNote) {
+      const actualPC = ((answerNote.midi % 12) + 12) % 12;
+      assert.equal(actualPC, expectedPC, `answer note ${i} pitch class: got ${actualPC}, expected ${expectedPC}`);
+    }
+  }
+});
+
+test('composeFugalScore all notes belong to chosen scale', () => {
+  const art = generateArtwork('epicycles', { seed: 3, epicycleCount: 6, points: 64, width: 60, height: 60 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+
+  for (const scaleName of SCALE_NAMES) {
+    const rootMidi = 57;
+    const scale = SCALES[scaleName];
+    const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
+    for (const note of score.notes) {
+      assert.ok(
+        isNoteInScale(note.midi, scale, rootMidi),
+        `${scaleName}: note ${note.midi} (voice ${note.voice}) not in scale`
+      );
+    }
+  }
+});
+
+test('composeFugalScore notes have valid MIDI range per voice', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const score = composeFugalScore(features, { scaleName: 'Dorian', rootMidi: 60, seed: 1 });
+
+  for (const note of score.notes) {
+    const voice = VOICES[note.voice];
+    assert.ok(voice, `unknown voice ${note.voice}`);
+    assert.ok(note.midi >= voice.minMidi, `${note.voice} midi ${note.midi} < min ${voice.minMidi}`);
+    assert.ok(note.midi <= voice.maxMidi, `${note.voice} midi ${note.midi} > max ${voice.maxMidi}`);
+  }
+});
+
+test('composeFugalScore is deterministic', () => {
+  const art = generateArtwork('voronoi', { seed: 7, width: 40, height: 40, cellCount: 6, lloydSteps: 1 });
+  const features = extractFeatures(art.pixels, 40, 40, { beats: 16 });
+  const s1 = composeFugalScore(features, { scaleName: 'Dorian', seed: 42 });
+  const s2 = composeFugalScore(features, { scaleName: 'Dorian', seed: 42 });
+  assert.deepEqual(s1.notes, s2.notes);
+  assert.deepEqual(s1.fugue.subjectRaw, s2.fugue.subjectRaw);
+  assert.deepEqual(s1.fugue.answerRaw, s2.fugue.answerRaw);
+});
+
+test('composeFugalScore velocities in [1,127]', () => {
+  const art = generateArtwork('lsystem', { seed: 2, iterations: 3, width: 60, height: 60 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const score = composeFugalScore(features, { seed: 1 });
+  for (const note of score.notes) {
+    assert.ok(note.velocity >= 1 && note.velocity <= 127, `velocity ${note.velocity}`);
+    assert.ok(Number.isInteger(note.velocity));
+  }
+});
+
+test('composeFugalScore durations positive', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 5, lloydSteps: 1 });
+  const features = extractFeatures(art.pixels, 40, 40, { beats: 16 });
+  const score = composeFugalScore(features, { seed: 1 });
+  for (const note of score.notes) {
+    assert.ok(note.durationBeats > 0);
+  }
+});
+
+test('composeFugalScore notes sorted by startBeat', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 5, lloydSteps: 1 });
+  const features = extractFeatures(art.pixels, 40, 40, { beats: 16 });
+  const score = composeFugalScore(features, { seed: 1 });
+  for (let i = 1; i < score.notes.length; i++) {
+    assert.ok(score.notes[i].startBeat >= score.notes[i - 1].startBeat);
+  }
+});
+
+test('composeFugalScore handles small beat counts gracefully', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 30, height: 30, cellCount: 4, lloydSteps: 0 });
+  for (const beats of [2, 4, 6, 8]) {
+    const features = extractFeatures(art.pixels, 30, 30, { beats });
+    const score = composeFugalScore(features, { seed: 1 });
+    assert.ok(score.notes.length > 0, `beats=${beats} should produce notes`);
+    assert.equal(score.beats, beats);
+  }
+});
+
+test('sonify defaults to fugal mode', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 5, lloydSteps: 1 });
+  const { score } = sonify(art.pixels, 40, 40, { beats: 16, seed: 1 });
+  assert.equal(score.fugal, true);
+  assert.ok(score.fugue);
+});
+
+test('sonify with fugalMode false uses parallel composition', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 40, height: 40, cellCount: 5, lloydSteps: 1 });
+  const { score } = sonify(art.pixels, 40, 40, { beats: 16, seed: 1, fugalMode: false });
+  assert.ok(!score.fugal || score.fugal === false);
+  assert.ok(!score.fugue);
+});
+
+test('sonify fugal mode produces valid notes across all scales', () => {
+  const art = generateArtwork('lsystem', { seed: 1, iterations: 3, width: 50, height: 50 });
+  for (const scaleName of SCALE_NAMES) {
+    const { score } = sonify(art.pixels, 50, 50, { beats: 16, seed: 1, scaleName, rootMidi: 60 });
+    const scale = SCALES[scaleName];
+    assert.ok(score.notes.length > 0);
     for (const note of score.notes) {
       assert.ok(isNoteInScale(note.midi, scale, 60), `${scaleName}: ${note.midi} not in scale`);
     }

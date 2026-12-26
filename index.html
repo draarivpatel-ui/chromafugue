@@ -18,7 +18,6 @@
       <h1 class="app-title">
         <span class="title-chroma">Chroma</span><span class="title-fugue">Fugue</span>
       </h1>
-      <p class="app-subtitle">Generative art, sonified into polyphonic music</p>
       <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark and light theme" type="button">
         <span class="theme-icon" aria-hidden="true">&#9680;</span>
       </button>
@@ -109,6 +108,11 @@
             <option value="60">C4</option>
             <option value="62">D4</option>
           </select>
+        </div>
+        <div class="slider-row">
+          <label for="fugal-toggle" class="slider-label">Fugal Imitation</label>
+          <input type="checkbox" id="fugal-toggle" checked aria-label="Enable fugal imitative counterpoint with staggered subject and answer entries">
+          <span class="slider-value" id="fugal-mode-label">Fugue</span>
         </div>
       </section>
 

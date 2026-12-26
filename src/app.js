@@ -34,6 +34,7 @@ const state = {
   volume: 0.7,
   scanMode: 'radial',
   beats: 16,
+  fugalMode: true,
   engineParams: {},
   renderOptions: {},
   // Generated data
@@ -69,6 +70,7 @@ function cacheDom() {
     'theme-toggle', 'preset-buttons', 'engine-buttons', 'seed-input', 'seed-random',
     'param-sliders', 'palette-select', 'hue-shift', 'hue-shift-value',
     'scale-select', 'tempo-slider', 'tempo-value', 'root-select',
+    'fugal-toggle', 'fugal-mode-label',
     'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
     'volume-slider', 'now-playing', 'piano-roll',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
@@ -368,6 +370,7 @@ function generate() {
     rootMidi: state.rootMidi,
     tempo: state.tempo,
     seed: state.seed,
+    fugalMode: state.fugalMode,
   };
   const { features, score } = sonify(
     state.artwork.pixels,
@@ -969,6 +972,13 @@ function bindEvents() {
   });
   dom['root-select'].addEventListener('change', () => {
     state.rootMidi = parseInt(dom['root-select'].value, 10);
+    state.activePresetId = null;
+    updatePresetButtons();
+    generate();
+  });
+  dom['fugal-toggle'].addEventListener('change', () => {
+    state.fugalMode = dom['fugal-toggle'].checked;
+    dom['fugal-mode-label'].textContent = state.fugalMode ? 'Fugue' : 'Parallel';
     state.activePresetId = null;
     updatePresetButtons();
     generate();

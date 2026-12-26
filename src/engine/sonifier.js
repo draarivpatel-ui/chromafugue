@@ -3,6 +3,11 @@
  * Scans generated artwork to extract visual features and maps them
  * to a 4-voice polyphonic musical score quantized to musical scales.
  *
+ * Two composition modes:
+ *   - Fugal Imitation (default): staggered subject/answer exposition
+ *     with diatonic fifth transposition and countersubject
+ *   - Parallel Voices: simultaneous feature-driven voice mapping
+ *
  * Voices: bass, pad, melody, bell
  * Scales: Pentatonic Major, Dorian, Lydian, Hirajoshi, Baroque Minor
  *
@@ -257,6 +262,58 @@ export function isNoteInScale(midi, scale, rootMidi) {
 }
 
 /**
+ * Transpose a MIDI note by a number of scale degrees (diatonic transposition).
+ * A diatonic fifth up equals +4 scale degrees (e.g. C-D-E-F-G is 4 steps).
+ * The result is always a member of the given scale.
+ *
+ * @param {number} midi - source MIDI note
+ * @param {number[]} scale - semitone offsets from root
+ * @param {number} rootMidi - root note MIDI number
+ * @param {number} degrees - scale degrees to transpose (positive = up)
+ * @returns {number} transposed MIDI note, guaranteed in-scale
+ */
+export function transposeDiatonic(midi, scale, rootMidi, degrees) {
+  const n = scale.length;
+  const interval = midi - rootMidi;
+  const octave = Math.floor(interval / 12);
+  const semitoneInOctave = ((interval % 12) + 12) % 12;
+
+  // Find the scale degree index for this semitone (nearest if not exact)
+  let scaleIndex = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < n; i++) {
+    const dist = Math.abs(scale[i] - semitoneInOctave);
+    if (dist < bestDist) {
+      bestDist = dist;
+      scaleIndex = i;
+    }
+  }
+
+  const currentDegree = octave * n + scaleIndex;
+  const newDegree = currentDegree + degrees;
+  const newOctave = Math.floor(newDegree / n);
+  const newScaleIndex = ((newDegree % n) + n) % n;
+  return rootMidi + newOctave * 12 + scale[newScaleIndex];
+}
+
+/**
+ * Adjust a MIDI note by octaves until it fits within [minMidi, maxMidi].
+ * Octave shifts preserve scale membership. All voice ranges span at least
+ * one octave so this always converges.
+ *
+ * @param {number} midi
+ * @param {number} minMidi
+ * @param {number} maxMidi
+ * @returns {number} MIDI note within range, same pitch class
+ */
+export function fitToVoiceRange(midi, minMidi, maxMidi) {
+  let result = midi;
+  while (result < minMidi) result += 12;
+  while (result > maxMidi) result -= 12;
+  return result;
+}
+
+/**
  * Generate a 4-voice polyphonic score from visual features.
  *
  * @param {Array} features - output of extractFeatures
@@ -388,6 +445,196 @@ export function composeScore(features, options = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Fugal imitative counterpoint
+// ---------------------------------------------------------------------------
+
+/**
+ * Generate a 4-voice fugal exposition from visual features.
+ *
+ * Structure (16-beat default, 4/4 time):
+ *   Voice 1 (melody): subject alone at beat 0, then countersubject
+ *   Voice 2 (pad):    answer (subject +4 scale degrees, a diatonic 5th) at beat 2
+ *   Voice 3 (bass):   subject octave-displaced at beat 4
+ *   Voice 4 (bell):   answer octave-displaced at beat 6
+ *
+ * Each voice enters staggered by `entryStagger` beats, creating proper
+ * imitative counterpoint with subject/answer alternation.
+ *
+ * @param {Array} features - output of extractFeatures
+ * @param {object} options
+ * @param {string} [options.scaleName='Pentatonic Major']
+ * @param {number} [options.rootMidi=60]
+ * @param {number} [options.tempo=120]
+ * @param {number} [options.seed=1]
+ * @returns {{ notes, tempo, scaleName, rootMidi, beats, fugal, fugue }}
+ */
+export function composeFugalScore(features, options = {}) {
+  const {
+    scaleName = 'Pentatonic Major',
+    rootMidi = 60,
+    tempo = 120,
+    seed = 1,
+  } = options;
+
+  const scale = SCALES[scaleName] || SCALES['Pentatonic Major'];
+  const rng = createRng(seed);
+  const notes = [];
+  const beats = features.length;
+
+  // Fugue geometry: subject spans one bar (4 beats), voices enter every 2 beats
+  const subjectLength = Math.min(4, beats);
+  const entryStagger = 2;
+  const answerDegrees = 4; // diatonic fifth up
+
+  const entries = {
+    melody: 0,
+    pad: entryStagger,
+    bass: entryStagger * 2,
+    bell: entryStagger * 3,
+  };
+
+  // --- Extract the subject from the dominant visual contour (beats 0..subjectLength-1) ---
+  const subjectRaw = [];
+  for (let i = 0; i < subjectLength; i++) {
+    const f = features[i];
+    const melodicValue = (f.hue / 360) * 0.6 + Math.min(f.contrast * 2, 1) * 0.4;
+    const midi = quantizeToScale(melodicValue, scale, rootMidi, VOICES.melody.minMidi, VOICES.melody.maxMidi);
+    subjectRaw.push(midi);
+  }
+
+  // Exact diatonic answer: each subject note transposed up 4 scale degrees
+  const answerRaw = subjectRaw.map((m) => transposeDiatonic(m, scale, rootMidi, answerDegrees));
+
+  // --- Voice 1 (melody): subject at beat 0, then complementary countersubject ---
+  for (let i = 0; i < subjectLength; i++) {
+    const f = features[i];
+    notes.push({
+      voice: 'melody',
+      midi: subjectRaw[i],
+      velocity: Math.round(clamp(0.5 + f.contrast * 3, 0.3, 1) * 127),
+      startBeat: entries.melody + i,
+      durationBeats: 1,
+      channel: VOICES.melody.channel,
+    });
+  }
+  for (let i = subjectLength; i < beats; i++) {
+    const f = features[i];
+    // Countersubject: inverted contour provides complementary motion
+    const melodicValue = 1 - ((f.hue / 360) * 0.6 + Math.min(f.contrast * 2, 1) * 0.4);
+    const midi = quantizeToScale(melodicValue, scale, rootMidi, VOICES.melody.minMidi, VOICES.melody.maxMidi);
+    notes.push({
+      voice: 'melody',
+      midi,
+      velocity: Math.round(clamp(0.4 + f.contrast * 2, 0.3, 0.9) * 127),
+      startBeat: i,
+      durationBeats: rng.chance(0.3) ? 0.5 : 1,
+      channel: VOICES.melody.channel,
+    });
+  }
+
+  // --- Voice 2 (pad): answer at beat `entries.pad`, then free counterpoint ---
+  for (let i = 0; i < subjectLength && entries.pad + i < beats; i++) {
+    const fitted = fitToVoiceRange(answerRaw[i], VOICES.pad.minMidi, VOICES.pad.maxMidi);
+    notes.push({
+      voice: 'pad',
+      midi: fitted,
+      velocity: Math.round(clamp(0.35 + features[i].luminance * 0.4, 0.2, 0.8) * 127),
+      startBeat: entries.pad + i,
+      durationBeats: 1,
+      channel: VOICES.pad.channel,
+    });
+  }
+  for (let i = entries.pad + subjectLength; i < beats; i++) {
+    const f = features[i];
+    if (i % 2 === 0) {
+      const padValue = f.symmetry * 0.7 + f.saturation * 0.3;
+      const midi = quantizeToScale(padValue, scale, rootMidi - 12, VOICES.pad.minMidi, VOICES.pad.maxMidi);
+      notes.push({
+        voice: 'pad',
+        midi,
+        velocity: Math.round(clamp(0.3 + f.luminance * 0.5, 0.2, 0.8) * 127),
+        startBeat: i,
+        durationBeats: 2,
+        channel: VOICES.pad.channel,
+      });
+    }
+  }
+
+  // --- Voice 3 (bass): subject octave-displaced at beat `entries.bass` ---
+  for (let i = 0; i < subjectLength && entries.bass + i < beats; i++) {
+    const fitted = fitToVoiceRange(subjectRaw[i] - 12, VOICES.bass.minMidi, VOICES.bass.maxMidi);
+    notes.push({
+      voice: 'bass',
+      midi: fitted,
+      velocity: Math.round(clamp(0.4 + features[i].contrast * 2, 0.3, 1) * 127),
+      startBeat: entries.bass + i,
+      durationBeats: 1,
+      channel: VOICES.bass.channel,
+    });
+  }
+  for (let i = entries.bass + subjectLength; i < beats; i++) {
+    const f = features[i];
+    if (i % 4 === 0 || f.luminance > 0.6) {
+      const bassMidi = quantizeToScale(1 - f.luminance, scale, rootMidi - 24, VOICES.bass.minMidi, VOICES.bass.maxMidi);
+      notes.push({
+        voice: 'bass',
+        midi: bassMidi,
+        velocity: Math.round(clamp(0.4 + f.contrast * 2, 0.3, 1) * 127),
+        startBeat: i,
+        durationBeats: i % 4 === 0 ? 3.5 : 1,
+        channel: VOICES.bass.channel,
+      });
+    }
+  }
+
+  // --- Voice 4 (bell): answer octave-displaced at beat `entries.bell` ---
+  for (let i = 0; i < subjectLength && entries.bell + i < beats; i++) {
+    const fitted = fitToVoiceRange(answerRaw[i] + 12, VOICES.bell.minMidi, VOICES.bell.maxMidi);
+    notes.push({
+      voice: 'bell',
+      midi: fitted,
+      velocity: Math.round(clamp(0.3 + features[i].luminance * 0.5, 0.2, 0.9) * 127),
+      startBeat: entries.bell + i,
+      durationBeats: 2,
+      channel: VOICES.bell.channel,
+    });
+  }
+  for (let i = entries.bell + subjectLength; i < beats; i++) {
+    const f = features[i];
+    if (f.luminance > 0.5 && f.symmetry > 0.6 && rng.chance(0.4)) {
+      const bellMidi = quantizeToScale(f.luminance * 0.5 + f.symmetry * 0.5, scale, rootMidi + 12, VOICES.bell.minMidi, VOICES.bell.maxMidi);
+      notes.push({
+        voice: 'bell',
+        midi: bellMidi,
+        velocity: Math.round(clamp(0.3 + f.luminance * 0.5, 0.2, 0.9) * 127),
+        startBeat: i,
+        durationBeats: 2,
+        channel: VOICES.bell.channel,
+      });
+    }
+  }
+
+  notes.sort((a, b) => a.startBeat - b.startBeat || a.channel - b.channel);
+
+  return {
+    notes,
+    tempo,
+    scaleName,
+    rootMidi,
+    beats,
+    fugal: true,
+    fugue: {
+      subjectRaw,
+      answerRaw,
+      entries,
+      subjectLength,
+      answerDegrees,
+      entryStagger,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Consonance analysis
 // ---------------------------------------------------------------------------
 
@@ -429,9 +676,13 @@ export function consonanceRatio(notes) {
 
 /**
  * Full sonification pipeline: pixels -> features -> score.
+ * Defaults to fugal imitative counterpoint; pass `fugalMode: false`
+ * for parallel voice mapping.
  */
 export function sonify(pixels, width, height, options = {}) {
   const features = extractFeatures(pixels, width, height, options);
-  const score = composeScore(features, options);
+  const score = options.fugalMode === false
+    ? composeScore(features, options)
+    : composeFugalScore(features, options);
   return { features, score };
 }

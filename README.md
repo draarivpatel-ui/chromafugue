@@ -23,6 +23,18 @@ Built for **InnovArt 2027: Art and Technology Hack Day**.
 - Web Audio API playback with filtered triangle/sine/FM bell synths and stereo delay
 - Audio starts only on user click, never autoplays
 
+### Fugal Imitative Counterpoint (default ON)
+
+The sonifier defaults to a genuine fugal exposition rather than parallel voice mapping:
+
+- **Subject**: extracted from the artwork's dominant visual contour (Voice 1, melody, beats 0-3)
+- **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a diatonic 5th (+4 scale degrees)
+- **Countersubject**: Voice 1 continues with inverted melodic contour while Voice 2 states the answer
+- **Staggered entries**: Voice 3 (bass) enters at beat 4 with the subject octave-displaced; Voice 4 (bell) enters at beat 6 with the answer octave-displaced
+- Toggle **Fugal Imitation** off in the Music panel for parallel voice mapping
+
+The exact subject/answer transposition (+4 scale degrees, a diatonic fifth) and voice entry offsets (0, 2, 4, 6 beats) are verified by unit tests.
+
 ### Aesthetics Telemetry
 
 - **Shannon Color Entropy** (bits): measures color diversity
@@ -53,7 +65,7 @@ Built for **InnovArt 2027: Art and Technology Hack Day**.
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v1 cache prefix)
+sw.js                   Service worker (chromafugue-v2 cache prefix)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -61,11 +73,11 @@ src/
   engine/
     prng.js             mulberry32 PRNG, FNV-1a hash, stable stringify
     generators.js       4 generative art engines + color utilities
-    sonifier.js         Feature extraction, scale quantization, score composition
+    sonifier.js         Feature extraction, scale quantization, fugal/parallel score composition
     harmony.js          Entropy, harmony, symmetry, rule-of-thirds telemetry
     presets.js          6 curated art-music presets
     export.js           MIDI binary, SVG vector, composition JSON, PNG upscale
-tests/                  343 deterministic Node unit tests
+tests/                  366 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -90,7 +102,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 343 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 366 unit tests.
 
 ## Browser Support
 

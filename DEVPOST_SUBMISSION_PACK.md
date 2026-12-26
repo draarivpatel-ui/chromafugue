@@ -6,7 +6,7 @@
 
 ## Project Summary
 
-ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
+ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. The default fugal imitative counterpoint engine extracts a melodic subject from the artwork's dominant visual contour, then brings in staggered voice entries with a diatonic fifth answer (+4 scale degrees) and complementary countersubject. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
 
 ## Originality Statement
 
@@ -25,7 +25,7 @@ This project was developed with AI assistance (Mistral Vibe, an AI coding agent)
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **343 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, and regression guards.
+- **366 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
 
 ## Measured Telemetry Across All 6 Presets
@@ -104,7 +104,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-343 tests passing (0 failures)
+366 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -114,8 +114,10 @@ Coverage areas:
 - L-system (string expansion, segment structure, determinism, taper, brackets, leaf generation)
 - Epicycles (frequency/amplitude/phase validity, path closure, determinism, harmonic richness)
 - Scale quantization (every emitted note belongs to the chosen scale, all 5 scales)
+- Diatonic transposition (exact +4 scale degree fifth, octave wrap, roundtrip inversion, in-scale guarantee)
 - Feature extraction (radial and scanline modes, luminance/contrast/symmetry bounds)
 - Score composition (voice ranges, velocity bounds, determinism, sorting)
+- Fugal counterpoint (staggered voice entries V1<V2<V3<V4, exact diatonic fifth answer transposition, subject/answer pitch-class match, all notes in scale, voice range compliance, determinism, small-beat-count grace)
 - Consonance analysis (interval classification, edge cases)
 - Shannon entropy (0 for uniform, 1 bit for 2 colors, 2 bits for 4 colors, upper bound)
 - Palette harmony (complementary/analogous detection, achromatic handling)
@@ -142,7 +144,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v1` cache prefix
+- Service worker uses `chromafugue-v2` cache prefix
 
 ## How to Run
 
@@ -150,7 +152,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (343 tests)
+# Run tests (366 tests)
 npm test
 
 # Run static checks
@@ -181,14 +183,14 @@ chromafugue-innovart/
     engine/
       prng.js                 mulberry32, FNV-1a, utilities
       generators.js           4 generative art engines
-      sonifier.js             Optical-to-harmonic synthesizer
+      sonifier.js             Optical-to-harmonic synthesizer (fugal + parallel modes)
       harmony.js              Aesthetics telemetry
       presets.js              6 curated presets
       export.js               PNG/SVG/MIDI/JSON exporters
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
-    sonifier.test.mjs         66 tests
+    sonifier.test.mjs         89 tests
     harmony.test.mjs          39 tests
     presets-export.test.mjs   85 tests
     regression.test.mjs       23 tests
