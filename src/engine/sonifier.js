@@ -263,7 +263,8 @@ export function isNoteInScale(midi, scale, rootMidi) {
 
 /**
  * Transpose a MIDI note by a number of scale degrees (diatonic transposition).
- * A diatonic fifth up equals +4 scale degrees (e.g. C-D-E-F-G is 4 steps).
+ * In a 7-note scale a perfect fifth up equals +4 scale degrees (C-D-E-F-G);
+ * in a 5-note scale it equals +3 scale degrees. Both span 7 semitones.
  * The result is always a member of the given scale.
  *
  * @param {number} midi - source MIDI note
@@ -453,7 +454,7 @@ export function composeScore(features, options = {}) {
  *
  * Structure (16-beat default, 4/4 time):
  *   Voice 1 (melody): subject alone at beat 0, then countersubject
- *   Voice 2 (pad):    answer (subject +4 scale degrees, a diatonic 5th) at beat 2
+ *   Voice 2 (pad):    answer (subject up a true perfect 5th, 7 semitones) at beat 2
  *   Voice 3 (bass):   subject octave-displaced at beat 4
  *   Voice 4 (bell):   answer octave-displaced at beat 6
  *
@@ -484,7 +485,9 @@ export function composeFugalScore(features, options = {}) {
   // Fugue geometry: subject spans one bar (4 beats), voices enter every 2 beats
   const subjectLength = Math.min(4, beats);
   const entryStagger = 2;
-  const answerDegrees = 4; // diatonic fifth up
+  // True perfect fifth (7 semitones) up from the tonic for every scale:
+  // 7-note scales reach it at +4 degrees, 5-note scales at +3 degrees.
+  const answerDegrees = scale.length === 5 ? 3 : 4;
 
   const entries = {
     melody: 0,
@@ -502,7 +505,8 @@ export function composeFugalScore(features, options = {}) {
     subjectRaw.push(midi);
   }
 
-  // Exact diatonic answer: each subject note transposed up 4 scale degrees
+  // Exact diatonic answer: each subject note transposed up by answerDegrees
+  // scale degrees, a true perfect fifth (7 semitones) from the tonic
   const answerRaw = subjectRaw.map((m) => transposeDiatonic(m, scale, rootMidi, answerDegrees));
 
   // --- Voice 1 (melody): subject at beat 0, then complementary countersubject ---

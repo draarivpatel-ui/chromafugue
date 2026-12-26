@@ -171,7 +171,7 @@ body {
 .preset-btn.active {
   background: var(--accent);
   color: var(--accent-contrast);
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -689,7 +689,7 @@ body {
 
 @media (max-width: 600px) {
   .studio {
-    padding: 12px;
+    padding: 12px 12px 80px;
     gap: 12px;
   }
   .panel {
@@ -703,6 +703,26 @@ body {
     right: 12px;
     bottom: 12px;
     max-width: none;
+  }
+  /* Dock the walkthrough launch in the header band: it scrolls with the
+     page, so it can never cover engine buttons at any scroll position. */
+  .demo-launch {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+    bottom: auto;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 359px) {
+  /* Header band too narrow for the launch button: render it in flow. */
+  .demo-launch {
+    position: static;
+    display: block;
+    width: fit-content;
+    margin: 12px auto;
   }
 }
 

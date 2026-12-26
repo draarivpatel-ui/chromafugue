@@ -709,7 +709,7 @@ test('fugue staggered voice entries: Voice 2 after Voice 1, Voice 3 after Voice 
   assert.ok(firstStart('bell') > firstStart('bass'), 'bell first note after bass first note');
 });
 
-test('fugue answer is exact diatonic 5th transposition of subject', () => {
+test('fugue answer is exact scale-aware transposition of subject', () => {
   const art = generateArtwork('voronoi', { seed: 5, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
   const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
 
@@ -717,17 +717,91 @@ test('fugue answer is exact diatonic 5th transposition of subject', () => {
     const rootMidi = 60;
     const scale = SCALES[scaleName];
     const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
-    const { subjectRaw, answerRaw } = score.fugue;
+    const { subjectRaw, answerRaw, answerDegrees } = score.fugue;
 
     assert.equal(subjectRaw.length, answerRaw.length, `${scaleName}: subject/answer length mismatch`);
     for (let i = 0; i < subjectRaw.length; i++) {
-      const expected = transposeDiatonic(subjectRaw[i], scale, rootMidi, 4);
+      const expected = transposeDiatonic(subjectRaw[i], scale, rootMidi, answerDegrees);
       assert.equal(
         answerRaw[i],
         expected,
-        `${scaleName}: answer[${i}]=${answerRaw[i]} expected ${expected} (subject[${i}]=${subjectRaw[i]} + 4 degrees)`
+        `${scaleName}: answer[${i}]=${answerRaw[i]} expected ${expected} (subject[${i}]=${subjectRaw[i]} + ${answerDegrees} degrees)`
       );
     }
+  }
+});
+
+test('fugue answerDegrees is scale-aware: +3 for 5-note scales, +4 for 7-note scales', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+
+  for (const scaleName of SCALE_NAMES) {
+    const scale = SCALES[scaleName];
+    const score = composeFugalScore(features, { scaleName, rootMidi: 60, seed: 1 });
+    const expected = scale.length === 5 ? 3 : 4;
+    assert.equal(
+      score.fugue.answerDegrees,
+      expected,
+      `${scaleName}: answerDegrees ${score.fugue.answerDegrees} expected ${expected} for a ${scale.length}-note scale`
+    );
+  }
+});
+
+test('fugue answer is a true perfect fifth (7 semitones) from the tonic for Pentatonic Major', () => {
+  const scale = SCALES['Pentatonic Major'];
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const rootMidi = 60;
+  const score = composeFugalScore(features, { scaleName: 'Pentatonic Major', rootMidi, seed: 1 });
+  const answer = transposeDiatonic(rootMidi, scale, rootMidi, score.fugue.answerDegrees);
+  assert.equal(score.fugue.answerDegrees, 3);
+  assert.equal(answer - rootMidi, 7, `expected 7 semitones, got ${answer - rootMidi}`);
+  assert.equal(answer, 67); // G4 above C4
+});
+
+test('fugue answer is a true perfect fifth (7 semitones) from the tonic for Hirajoshi', () => {
+  const scale = SCALES['Hirajoshi'];
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const rootMidi = 60;
+  const score = composeFugalScore(features, { scaleName: 'Hirajoshi', rootMidi, seed: 1 });
+  const answer = transposeDiatonic(rootMidi, scale, rootMidi, score.fugue.answerDegrees);
+  assert.equal(score.fugue.answerDegrees, 3);
+  assert.equal(answer - rootMidi, 7, `expected 7 semitones, got ${answer - rootMidi}`);
+  assert.equal(answer, 67); // G4 above C4
+});
+
+test('fugue answer is a true perfect fifth (7 semitones) from the tonic for all 7-note scales', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const rootMidi = 60;
+
+  for (const scaleName of ['Dorian', 'Lydian', 'Baroque Minor']) {
+    const scale = SCALES[scaleName];
+    assert.equal(scale.length, 7, `${scaleName} should be a 7-note scale`);
+    const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
+    const answer = transposeDiatonic(rootMidi, scale, rootMidi, score.fugue.answerDegrees);
+    assert.equal(score.fugue.answerDegrees, 4, `${scaleName}: answerDegrees should be 4`);
+    assert.equal(answer - rootMidi, 7, `${scaleName}: expected 7 semitones, got ${answer - rootMidi}`);
+    assert.equal(answer, 67, `${scaleName}: expected G4 (67), got ${answer}`);
+  }
+});
+
+test('fugue answer is a true perfect fifth (7 semitones) from the tonic for every scale', () => {
+  const art = generateArtwork('voronoi', { seed: 1, width: 60, height: 60, cellCount: 8, lloydSteps: 2 });
+  const features = extractFeatures(art.pixels, 60, 60, { beats: 16 });
+  const rootMidi = 60;
+
+  for (const scaleName of SCALE_NAMES) {
+    const scale = SCALES[scaleName];
+    const score = composeFugalScore(features, { scaleName, rootMidi, seed: 1 });
+    const answer = transposeDiatonic(rootMidi, scale, rootMidi, score.fugue.answerDegrees);
+    assert.equal(
+      answer - rootMidi,
+      7,
+      `${scaleName}: tonic answer interval ${answer - rootMidi} semitones, expected a true perfect fifth (7)`
+    );
+    assert.ok(isNoteInScale(answer, scale, rootMidi), `${scaleName}: answer ${answer} not in scale`);
   }
 });
 

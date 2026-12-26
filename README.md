@@ -8,6 +8,8 @@ Live at: https://aariv.xyz/chromafugue/
 
 Repo: https://github.com/draarivpatel-ui/chromafugue
 
+Demo video: https://youtu.be/iLLq2extB-I
+
 ## Features
 
 ### Four Mathematical Generative Art Engines
@@ -32,12 +34,12 @@ Repo: https://github.com/draarivpatel-ui/chromafugue
 The sonifier defaults to a genuine fugal exposition rather than parallel voice mapping:
 
 - **Subject**: extracted from the artwork's dominant visual contour (Voice 1, melody, beats 0-3)
-- **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a diatonic 5th (+4 scale degrees)
+- **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a true perfect 5th (7 semitones: +4 scale degrees in 7-note scales, +3 in 5-note scales)
 - **Countersubject**: Voice 1 continues with inverted melodic contour while Voice 2 states the answer
 - **Staggered entries**: Voice 3 (bass) enters at beat 4 with the subject octave-displaced; Voice 4 (bell) enters at beat 6 with the answer octave-displaced
 - Toggle **Fugal Imitation** off in the Music panel for parallel voice mapping
 
-The exact subject/answer transposition (+4 scale degrees, a diatonic fifth) and voice entry offsets (0, 2, 4, 6 beats) are verified by unit tests.
+The exact subject/answer transposition (a true perfect fifth, 7 semitones, via +4 scale degrees in 7-note scales and +3 in 5-note scales) and voice entry offsets (0, 2, 4, 6 beats) are verified by unit tests.
 
 ### Aesthetics Telemetry
 
@@ -69,7 +71,7 @@ The exact subject/answer transposition (+4 scale degrees, a diatonic fifth) and 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v3-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v4-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -81,7 +83,7 @@ src/
     harmony.js          Entropy, harmony, symmetry, rule-of-thirds telemetry
     presets.js          6 curated art-music presets
     export.js           MIDI binary, SVG vector, composition JSON, PNG upscale
-tests/                  366 deterministic Node unit tests
+tests/                  371 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -106,7 +108,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 366 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 371 unit tests.
 
 ## Browser Support
 

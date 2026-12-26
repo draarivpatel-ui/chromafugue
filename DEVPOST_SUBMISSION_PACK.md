@@ -5,10 +5,11 @@
 **Deadline:** January 2, 2027
 **Live Demo:** https://aariv.xyz/chromafugue/
 **Repo:** https://github.com/draarivpatel-ui/chromafugue
+**Demo Video:** https://youtu.be/iLLq2extB-I
 
 ## Project Summary
 
-ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. The default fugal imitative counterpoint engine extracts a melodic subject from the artwork's dominant visual contour, then brings in staggered voice entries with a diatonic fifth answer (+4 scale degrees) and complementary countersubject. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
+ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. The default fugal imitative counterpoint engine extracts a melodic subject from the artwork's dominant visual contour, then brings in staggered voice entries with a true perfect fifth answer (7 semitones: +4 scale degrees in 7-note scales, +3 in 5-note scales) and complementary countersubject. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
 
 ## Originality Statement
 
@@ -27,7 +28,7 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **366 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
+- **371 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
 
 ## Measured Telemetry Across All 6 Presets
@@ -38,10 +39,10 @@ All values below are real measurements from the deterministic default pipeline (
 |---|---|---|---|---|---|---|---|---|---|
 | Cathedral Stained Glass Fugue | Voronoi | Baroque Minor | 7.27 | 100 (complementary) | 80 | 59% | 35 | 357 | `16f2540d` |
 | Coral Reef Pulse | Reaction-Diffusion | Lydian | 6.23 | 100 (complementary) | 86 | 76% | 35 | 356 | `ccec463a` |
-| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 2.84 | 36 (split-complementary) | 89 | 70% | 44 | 431 | `e5f85061` |
-| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 2.17 | 100 (complementary) | 96 | 88% | 28 | 295 | `7a691abf` |
+| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 2.84 | 36 (split-complementary) | 89 | 85% | 44 | 431 | `e5f85061` |
+| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 2.17 | 100 (complementary) | 96 | 92% | 28 | 295 | `7a691abf` |
 | Aurora Labyrinth Nocturne | Reaction-Diffusion | Dorian | 6.21 | 100 (complementary) | 91 | 79% | 35 | 359 | `b7b4f80d` |
-| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.68 | 100 (complementary) | 83 | 69% | 35 | 358 | `5d595333` |
+| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.68 | 100 (complementary) | 83 | 97% | 35 | 358 | `5d595333` |
 
 ### Telemetry Metric Definitions
 
@@ -106,7 +107,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-366 tests passing (0 failures)
+371 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -116,10 +117,10 @@ Coverage areas:
 - L-system (string expansion, segment structure, determinism, taper, brackets, leaf generation)
 - Epicycles (frequency/amplitude/phase validity, path closure, determinism, harmonic richness)
 - Scale quantization (every emitted note belongs to the chosen scale, all 5 scales)
-- Diatonic transposition (exact +4 scale degree fifth, octave wrap, roundtrip inversion, in-scale guarantee)
+- Diatonic transposition (scale-aware perfect fifth: +4 degrees in 7-note scales, +3 in 5-note scales, octave wrap, roundtrip inversion, in-scale guarantee)
 - Feature extraction (radial and scanline modes, luminance/contrast/symmetry bounds)
 - Score composition (voice ranges, velocity bounds, determinism, sorting)
-- Fugal counterpoint (staggered voice entries V1<V2<V3<V4, exact diatonic fifth answer transposition, subject/answer pitch-class match, all notes in scale, voice range compliance, determinism, small-beat-count grace)
+- Fugal counterpoint (staggered voice entries V1<V2<V3<V4, true perfect fifth answer transposition verified at 7 semitones for all 5 scales, subject/answer pitch-class match, all notes in scale, voice range compliance, determinism, small-beat-count grace)
 - Consonance analysis (interval classification, edge cases)
 - Shannon entropy (0 for uniform, 1 bit for 2 colors, 2 bits for 4 colors, upper bound)
 - Palette harmony (complementary/analogous detection, achromatic handling)
@@ -146,7 +147,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v3-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v4-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
@@ -154,7 +155,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (366 tests)
+# Run tests (371 tests)
 npm test
 
 # Run static checks
@@ -192,7 +193,7 @@ chromafugue-innovart/
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
-    sonifier.test.mjs         89 tests
+    sonifier.test.mjs         94 tests
     harmony.test.mjs          39 tests
     presets-export.test.mjs   85 tests
     regression.test.mjs       23 tests
