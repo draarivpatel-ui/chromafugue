@@ -28,7 +28,7 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **371 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
+- **374 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
 
 ## Measured Telemetry Across All 6 Presets
@@ -107,7 +107,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-371 tests passing (0 failures)
+374 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -155,7 +155,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (371 tests)
+# Run tests (374 tests)
 npm test
 
 # Run static checks
@@ -195,7 +195,7 @@ chromafugue-innovart/
     generators.test.mjs       88 tests
     sonifier.test.mjs         94 tests
     harmony.test.mjs          39 tests
-    presets-export.test.mjs   85 tests
+    presets-export.test.mjs   88 tests
     regression.test.mjs       23 tests
   scripts/
     check.mjs                 Static analysis
