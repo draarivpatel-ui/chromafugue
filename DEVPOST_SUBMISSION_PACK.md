@@ -30,16 +30,16 @@ This project was developed with AI assistance (Mistral Vibe, an AI coding agent)
 
 ## Measured Telemetry Across All 6 Presets
 
-All values below are real measurements from the deterministic pipeline at full resolution (480x480 for Voronoi/L-System/Epicycles, 240x240 for Reaction-Diffusion). Run `node --test` to verify reproducibility.
+All values below are real measurements from the deterministic default pipeline (fugal counterpoint mode, 480x480 for Voronoi/L-System/Epicycles, 240x240 for Reaction-Diffusion). Run `node scripts/measure.mjs` and `node --test` to verify reproducibility.
 
 | Preset | Engine | Scale | Entropy (bits) | Harmony | Symmetry | Consonance | Notes | MIDI bytes | FNV-1a |
 |---|---|---|---|---|---|---|---|---|---|
-| Cathedral Stained Glass Fugue | Voronoi | Baroque Minor | 7.27 | 100 (complementary) | 80 | 50% | 36 | 368 | `16f2540d` |
-| Coral Reef Pulse | Reaction-Diffusion | Lydian | 6.23 | 100 (complementary) | 86 | 72% | 36 | 367 | `ccec463a` |
-| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 2.84 | 36 (split-complementary) | 89 | 61% | 56 | 527 | `e5f85061` |
-| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 2.17 | 100 (complementary) | 96 | 92% | 26 | 282 | `7a691abf` |
-| Aurora Labyrinth Nocturne | Reaction-Diffusion | Dorian | 6.21 | 100 (complementary) | 91 | 53% | 36 | 369 | `b7b4f80d` |
-| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.68 | 100 (complementary) | 83 | 86% | 36 | 369 | `5d595333` |
+| Cathedral Stained Glass Fugue | Voronoi | Baroque Minor | 7.27 | 100 (complementary) | 80 | 59% | 35 | 357 | `16f2540d` |
+| Coral Reef Pulse | Reaction-Diffusion | Lydian | 6.23 | 100 (complementary) | 86 | 76% | 35 | 356 | `ccec463a` |
+| Kyoto Ink Botanical Etude | L-System | Hirajoshi | 2.84 | 36 (split-complementary) | 89 | 70% | 44 | 431 | `e5f85061` |
+| Celestial Epicycle Waltz | Epicycles | Pentatonic Major | 2.17 | 100 (complementary) | 96 | 88% | 28 | 295 | `7a691abf` |
+| Aurora Labyrinth Nocturne | Reaction-Diffusion | Dorian | 6.21 | 100 (complementary) | 91 | 79% | 35 | 359 | `b7b4f80d` |
+| Bauhaus Geometric Canon | Voronoi | Pentatonic Major | 6.68 | 100 (complementary) | 83 | 69% | 35 | 358 | `5d595333` |
 
 ### Telemetry Metric Definitions
 
@@ -144,7 +144,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v3` cache prefix
+- Service worker uses `chromafugue-v3-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
