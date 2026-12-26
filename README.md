@@ -4,6 +4,10 @@ Generative art sonified into polyphonic music. Four mathematical engines create 
 
 Built for **InnovArt 2027: Art and Technology Hack Day**.
 
+Live at: https://aariv.xyz/chromafugue/
+
+Repo: https://github.com/draarivpatel-ui/chromafugue
+
 ## Features
 
 ### Four Mathematical Generative Art Engines

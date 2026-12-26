@@ -3,6 +3,8 @@
 **Hack Day:** InnovArt 2027: Art and Technology Hack Day
 **Devpost:** https://innovart2027.devpost.com/
 **Deadline:** January 2, 2027
+**Live Demo:** https://aariv.xyz/chromafugue/
+**Repo:** https://github.com/draarivpatel-ui/chromafugue
 
 ## Project Summary
 
@@ -16,7 +18,7 @@ The Gray-Scott reaction-diffusion model is a well-known mathematical system (pub
 
 ## AI Disclosure
 
-This project was developed with AI assistance (Mistral Vibe, an AI coding agent). The AI contributed to code architecture, implementation, test writing, and documentation. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The AI did not copy code from external sources; all code was generated fresh for this project. We disclose this in the spirit of transparency and fair play.
+This project was developed with AI assistance (AI coding assistants). The AI contributed to code architecture, implementation, test writing, and documentation. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The AI did not copy code from external sources; all code was generated fresh for this project. We disclose this in the spirit of transparency and fair play.
 
 ## Technical Highlights
 
@@ -203,4 +205,4 @@ chromafugue-innovart/
 ## Contact
 
 Developer: draarivpatel-ui
-Repository: (local, pending push after review)
+Repository: https://github.com/draarivpatel-ui/chromafugue
