@@ -16,6 +16,7 @@
   --border: #7e6ca8;
   --border-strong: #8a78b8;
   --danger: #e06c75;
+  --active-border: #ffffff;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
   --radius: 10px;
   --radius-sm: 6px;
@@ -39,6 +40,7 @@
   --border-strong: #726888;
   --shadow: 0 4px 24px rgba(80, 60, 120, 0.12);
   --danger: #a82e3a;
+  --active-border: #000000;
 }
 
 *, *::before, *::after {
@@ -73,6 +75,9 @@ body {
   background: var(--accent);
   color: var(--accent-contrast);
   padding: 8px 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   z-index: 9999;
   border-radius: 0 0 var(--radius-sm) 0;
 }
@@ -116,8 +121,8 @@ body {
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text);
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   cursor: pointer;
   font-size: 1.2rem;
@@ -156,6 +161,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text-dim);
   padding: 8px 14px;
+  min-height: 44px;
   border-radius: 20px;
   cursor: pointer;
   font-size: 0.85rem;
@@ -171,7 +177,7 @@ body {
 .preset-btn.active {
   background: var(--accent);
   color: var(--accent-contrast);
-  border-color: var(--accent-strong);
+  border-color: var(--active-border);
   font-weight: 600;
 }
 
@@ -230,6 +236,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text-dim);
   padding: 10px 8px;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 0.8rem;
@@ -245,7 +252,7 @@ body {
 .engine-btn.active {
   background: var(--accent);
   color: var(--accent-contrast);
-  border-color: var(--accent);
+  border-color: var(--active-border);
   font-weight: 600;
 }
 
@@ -266,6 +273,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text);
   padding: 8px 12px;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.9rem;
@@ -296,9 +304,47 @@ body {
 .slider {
   flex: 1;
   accent-color: var(--accent);
-  height: 4px;
+  height: 44px;
   cursor: pointer;
   min-width: 0;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Keep the visible track slim while the input keeps a 44px touch height. */
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--accent-contrast);
+  margin-top: -8px;
+  cursor: pointer;
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--accent-contrast);
+  cursor: pointer;
 }
 
 .slider-value {
@@ -315,6 +361,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text);
   padding: 8px 12px;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   font-size: 0.9rem;
   margin-bottom: 10px;
@@ -331,6 +378,16 @@ body {
   flex: 1;
 }
 
+/* Fugal toggle checkbox: reasonable size on desktop, 44px touch target on mobile. */
+#fugal-toggle {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin: 0;
+}
+
 /* Buttons */
 .btn {
   border: none;
@@ -339,6 +396,7 @@ body {
   font-size: 0.9rem;
   font-weight: 600;
   padding: 10px 18px;
+  min-height: 44px;
   transition: all 0.2s;
   font-family: var(--font);
 }
@@ -549,12 +607,13 @@ body {
 }
 
 /* Interactive walkthrough dock */
+/* Rendered in-flow (not fixed) so it can never float over interactive
+   controls; it pushes layout instead of overlapping it. */
 .demo-dock {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 1000;
+  position: static;
   max-width: 380px;
+  margin: 20px auto;
+  z-index: 1000;
 }
 
 .demo-card {
@@ -588,6 +647,11 @@ body {
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .demo-close:hover {
@@ -631,9 +695,11 @@ body {
   background: var(--accent);
 }
 
+/* Walkthrough launch sits in the header band (top-right), in empty space
+   that scrolls with the page, so it never covers interactive controls. */
 .demo-launch {
-  position: fixed;
-  bottom: 24px;
+  position: absolute;
+  top: 18px;
   right: 24px;
   z-index: 999;
   background: var(--accent);
@@ -641,6 +707,7 @@ body {
   border: none;
   border-radius: 24px;
   padding: 10px 20px;
+  min-height: 44px;
   font-weight: 700;
   font-size: 0.85rem;
   cursor: pointer;
@@ -699,20 +766,21 @@ body {
     font-size: 1.4rem;
   }
   .demo-dock {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
     max-width: none;
+    margin: 12px;
   }
-  /* Dock the walkthrough launch in the header band: it scrolls with the
-     page, so it can never cover engine buttons at any scroll position. */
+  /* Launch stays in the header band on mobile, tightened to the smaller edge. */
   .demo-launch {
-    position: absolute;
-    top: 18px;
     right: 16px;
-    bottom: auto;
     padding: 8px 14px;
     font-size: 0.8rem;
+  }
+  /* Enlarge the fugal toggle to a 44px touch target on mobile. */
+  #fugal-toggle {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    margin: 0;
   }
 }
 

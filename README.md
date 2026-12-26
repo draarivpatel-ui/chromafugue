@@ -34,12 +34,12 @@ Demo video: https://youtu.be/iLLq2extB-I
 The sonifier defaults to a genuine fugal exposition rather than parallel voice mapping:
 
 - **Subject**: extracted from the artwork's dominant visual contour (Voice 1, melody, beats 0-3)
-- **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a true perfect 5th (7 semitones: +4 scale degrees in 7-note scales, +3 in 5-note scales)
+- **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a perfect fifth. The tonic moves an exact 7 semitones (+4 scale degrees in 7-note scales, +3 in 5-note scales); individual notes follow diatonic (tonal) transposition within the active scale, preserving scale membership.
 - **Countersubject**: Voice 1 continues with inverted melodic contour while Voice 2 states the answer
 - **Staggered entries**: Voice 3 (bass) enters at beat 4 with the subject octave-displaced; Voice 4 (bell) enters at beat 6 with the answer octave-displaced
 - Toggle **Fugal Imitation** off in the Music panel for parallel voice mapping
 
-The exact subject/answer transposition (a true perfect fifth, 7 semitones, via +4 scale degrees in 7-note scales and +3 in 5-note scales) and voice entry offsets (0, 2, 4, 6 beats) are verified by unit tests.
+The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semitone perfect fifth (+4 scale degrees in 7-note scales, +3 in 5-note scales), while individual subject notes move by scale degrees within the active scale, so their semitone intervals vary (standard tonal-answer practice). Voice entry offsets (0, 2, 4, 6 beats), the exact tonic fifth, and in-scale membership are verified by unit tests.
 
 ### Aesthetics Telemetry
 
@@ -71,7 +71,7 @@ The exact subject/answer transposition (a true perfect fifth, 7 semitones, via +
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v4-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v5-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/

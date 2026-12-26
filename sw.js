@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v4-static';
+const CACHE_NAME = 'chromafugue-v5-static';
 
 const PRECACHE_URLS = [
   './',
@@ -38,19 +38,31 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests within scope
+  // Only handle same-origin GET requests within scope.
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Navigations: serve the precached shell when present, otherwise the
+  // network, with a strict offline fallback to the precached index.html.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).catch(() =>
+          caches.match('index.html', { ignoreSearch: true })
+        );
+      })
+    );
+    return;
+  }
+
+  // Static assets: serve only precached same-origin files (ignoreSearch so a
+  // query string still matches); otherwise fetch from the network without
+  // caching, so the cache never grows with arbitrary queries.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        // Cache same-origin responses
-        if (response.ok && new URL(event.request.url).origin === self.location.origin) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+      return cached || fetch(event.request);
     })
   );
 });

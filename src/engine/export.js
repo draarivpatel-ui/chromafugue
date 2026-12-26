@@ -423,6 +423,24 @@ export function buildCompositionJson(params) {
   return composition;
 }
 
+/**
+ * Serialize a composition object to a JSON string that is safe to embed in an
+ * HTML script block: every less-than sign is escaped as \u003c and every
+ * greater-than sign as \u003e. The output is still valid JSON, and JSON.parse
+ * round-trips back to the original object because \u003c and \u003e are
+ * standard JSON string escapes. Escaping happens at serialization time (not
+ * inside buildCompositionJson, which returns a live object) so parsed values
+ * are unchanged.
+ *
+ * @param {object} composition - object returned by buildCompositionJson
+ * @returns {string} safe, valid JSON text
+ */
+export function stringifyCompositionJson(composition) {
+  return JSON.stringify(composition, null, 2)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+}
+
 // ---------------------------------------------------------------------------
 // PNG Export (browser only, uses canvas)
 // ---------------------------------------------------------------------------

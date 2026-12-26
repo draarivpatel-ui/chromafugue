@@ -14,6 +14,7 @@ import {
   lsystemToSvg,
   epicyclesToSvg,
   buildCompositionJson,
+  stringifyCompositionJson,
   upscalePixels,
 } from '../src/engine/export.js';
 import { generateArtwork } from '../src/engine/generators.js';
@@ -580,6 +581,63 @@ test('buildCompositionJson different params produce different hash', () => {
   const a = buildCompositionJson(base);
   const b = buildCompositionJson({ ...base, engineParams: { seed: 2 } });
   assert.notEqual(a.compositionHash, b.compositionHash);
+});
+
+// ---------------------------------------------------------------------------
+// Composition JSON safe serialization (XSS escaping)
+// ---------------------------------------------------------------------------
+
+test('stringifyCompositionJson escapes < and > so output is script-safe', () => {
+  const composition = buildCompositionJson({
+    presetId: '<script>alert(1)</script>',
+    engine: 'voronoi',
+    engineParams: { seed: 1, note: '<img src=x onerror=alert(1)>' },
+    telemetry: { fingerprint: 'abc12345' },
+    notes: [],
+    scaleName: 'Dorian',
+    tempo: 120,
+    rootMidi: 60,
+  });
+  const json = stringifyCompositionJson(composition);
+  // No raw angle brackets may appear anywhere in the serialized output.
+  assert.ok(!json.includes('<'), 'output must not contain a raw <');
+  assert.ok(!json.includes('>'), 'output must not contain a raw >');
+  // The escaped forms must be present.
+  assert.ok(json.includes('\\u003c'), 'output must contain \\u003c escapes');
+  assert.ok(json.includes('\\u003e'), 'output must contain \\u003e escapes');
+  assert.ok(!json.includes('<script>'), 'raw <script> tag must not appear');
+});
+
+test('stringifyCompositionJson output is valid JSON and round-trips identically', () => {
+  const composition = buildCompositionJson({
+    presetId: '<script>alert(1)</script>',
+    engine: 'lsystem',
+    engineParams: { seed: 7, label: 'a<b>c' },
+    telemetry: { entropy: 2.5 },
+    notes: [{ voice: 'bass', midi: 40, velocity: 100, startBeat: 0, durationBeats: 1, channel: 0 }],
+    scaleName: 'Hirajoshi',
+    tempo: 96,
+    rootMidi: 55,
+  });
+  const json = stringifyCompositionJson(composition);
+  const parsed = JSON.parse(json);
+  assert.deepEqual(parsed, composition);
+  assert.equal(parsed.presetId, '<script>alert(1)</script>');
+  assert.equal(parsed.engineParams.label, 'a<b>c');
+});
+
+test('stringifyCompositionJson matches JSON.stringify for benign input', () => {
+  const composition = buildCompositionJson({
+    presetId: 'plain-preset',
+    engine: 'voronoi',
+    engineParams: { seed: 1 },
+    telemetry: {},
+    notes: [],
+    scaleName: 'Dorian',
+    tempo: 120,
+    rootMidi: 60,
+  });
+  assert.equal(stringifyCompositionJson(composition), JSON.stringify(composition, null, 2));
 });
 
 // ---------------------------------------------------------------------------

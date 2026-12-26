@@ -14,6 +14,7 @@ import {
   lsystemToSvg,
   epicyclesToSvg,
   buildCompositionJson,
+  stringifyCompositionJson,
   pixelsToPngDataUrl,
   upscalePixels,
 } from './engine/export.js';
@@ -838,7 +839,7 @@ function exportJson() {
     tempo: state.tempo,
     rootMidi: state.rootMidi,
   });
-  const json = JSON.stringify(composition, null, 2);
+  const json = stringifyCompositionJson(composition);
   downloadBlob(new Blob([json], { type: 'application/json' }), `${baseFilename()}.json`);
 }
 
@@ -879,6 +880,8 @@ function initDemo() {
     showDemoStep();
     dom['demo-dock'].hidden = false;
     dom['demo-launch'].hidden = true;
+    // The dock renders in-flow; bring it into view so the tour is visible.
+    dom['demo-dock'].scrollIntoView({ block: 'nearest' });
   });
   dom['demo-close'].addEventListener('click', closeDemo);
   dom['demo-prev'].addEventListener('click', () => {

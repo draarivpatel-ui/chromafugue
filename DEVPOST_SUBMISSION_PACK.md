@@ -9,7 +9,7 @@
 
 ## Project Summary
 
-ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. The default fugal imitative counterpoint engine extracts a melodic subject from the artwork's dominant visual contour, then brings in staggered voice entries with a true perfect fifth answer (7 semitones: +4 scale degrees in 7-note scales, +3 in 5-note scales) and complementary countersubject. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
+ChromaFugue is a zero-backend, offline-first web application that generates mathematical art and sonifies it into polyphonic music. Four generative engines (Gray-Scott reaction-diffusion, Lloyd-relaxed Voronoi, L-system botany, Fourier epicycles) produce visuals from a seeded PRNG. An optical scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, mapping them to a 4-voice score (bass, pad, melody, bell) quantized to five musical scales. The default fugal imitative counterpoint engine extracts a melodic subject from the artwork's dominant visual contour, then brings in staggered voice entries with a diatonic (tonal) answer at the perfect fifth, where the tonic transposes an exact 7 semitones (+4 scale degrees in 7-note scales, +3 in 5-note scales) and individual notes follow the active scale, plus a complementary countersubject. Real-time telemetry computes Shannon color entropy, palette harmony, symmetry indices, rule-of-thirds balance, consonance ratio, and an FNV-1a fingerprint proving deterministic reproduction.
 
 ## Originality Statement
 
@@ -117,10 +117,10 @@ Coverage areas:
 - L-system (string expansion, segment structure, determinism, taper, brackets, leaf generation)
 - Epicycles (frequency/amplitude/phase validity, path closure, determinism, harmonic richness)
 - Scale quantization (every emitted note belongs to the chosen scale, all 5 scales)
-- Diatonic transposition (scale-aware perfect fifth: +4 degrees in 7-note scales, +3 in 5-note scales, octave wrap, roundtrip inversion, in-scale guarantee)
+- Diatonic transposition (scale-degree movement: +4 degrees in 7-note scales, +3 in 5-note scales, landing an exact perfect fifth from the tonic; octave wrap, roundtrip inversion, in-scale guarantee)
 - Feature extraction (radial and scanline modes, luminance/contrast/symmetry bounds)
 - Score composition (voice ranges, velocity bounds, determinism, sorting)
-- Fugal counterpoint (staggered voice entries V1<V2<V3<V4, true perfect fifth answer transposition verified at 7 semitones for all 5 scales, subject/answer pitch-class match, all notes in scale, voice range compliance, determinism, small-beat-count grace)
+- Fugal counterpoint (staggered voice entries V1<V2<V3<V4, diatonic tonal answer with the tonic verified at an exact 7-semitone perfect fifth for all 5 scales and every answer note guaranteed in-scale, subject/answer pitch-class match, voice range compliance, determinism, small-beat-count grace)
 - Consonance analysis (interval classification, edge cases)
 - Shannon entropy (0 for uniform, 1 bit for 2 colors, 2 bits for 4 colors, upper bound)
 - Palette harmony (complementary/analogous detection, achromatic handling)
@@ -147,7 +147,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v4-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v5-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
