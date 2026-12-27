@@ -1160,12 +1160,12 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   }
 }
 
-/* Print: 1-page Letter/A4 colophon with mixer, audit, score strip, and tonnetz */
+/* Print: 1-page Letter/A4 exhibition colophon with artwork, Tonnetz orbit, score strip, and audit */
+@page {
+  margin: 0.35in;
+}
+
 @media print {
-  @page {
-    size: letter;
-    margin: 0.5in;
-  }
   .demo-dock,
   .demo-launch,
   .theme-toggle,
@@ -1173,68 +1173,111 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   .export-grid,
   .preset-bar,
   .tonnetz-filters,
-  .tonnetz-export {
+  .tonnetz-export,
+  .controls-panel,
+  .telemetry-panel,
+  .score-strip-actions,
+  .score-strip-export,
+  .mixer-reset,
+  .app-footer {
     display: none !important;
   }
   body {
-    background: #ffffff;
-    color: #1a1422;
+    background: #ffffff !important;
+    color: #1a1422 !important;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .topbar,
+  header {
+    padding: 4px 0 6px !important;
+    margin: 0 0 6px !important;
+    border-bottom: 1.5px solid #333 !important;
   }
   .studio {
-    display: block;
-    max-width: 100%;
-    padding: 0;
+    display: block !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   .panel {
-    border: none;
-    box-shadow: none;
-    padding: 8px;
-    break-inside: avoid;
-  }
-  .controls-panel,
-  .telemetry-panel {
-    display: none;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
   }
   .stage-panel {
-    display: block;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: start;
+  }
+  .stage-panel > * {
+    margin: 0 !important;
   }
   .canvas-wrap {
-    max-width: 300px;
-    margin: 0 auto 8px;
+    max-width: 240px !important;
+    margin: 0 auto !important;
   }
-  .mixer-panel,
+  .canvas-wrap canvas {
+    max-height: 240px !important;
+    width: auto !important;
+    max-width: 100% !important;
+  }
   .tonnetz-panel {
-    border: 1px solid #999;
-    break-inside: avoid;
-    max-width: 100%;
-    margin-bottom: 8px;
+    border: 1px solid #888 !important;
+    padding: 6px !important;
+    max-width: 100% !important;
   }
-  .mixer-btn {
-    border: 1px solid #666;
-  }
-  .audit-readout,
-  .tonnetz-readout {
-    border: 1px solid #999;
-    break-inside: avoid;
-  }
-  .score-strip-wrap {
-    break-inside: avoid;
-    max-width: 100%;
-    margin-bottom: 8px;
+  .tonnetz-panel h2,
+  .tonnetz-panel h3,
+  .mixer-panel h2,
+  .mixer-panel h3,
+  .score-strip-wrap h2,
+  .score-strip-wrap h3 {
+    font-size: 11px !important;
+    margin: 0 0 4px !important;
   }
   .tonnetz-svg {
-    max-width: 280px;
-    margin: 0 auto;
+    max-width: 200px !important;
+    max-height: 200px !important;
+    margin: 0 auto 4px !important;
+    display: block;
   }
-  .app-footer {
-    display: none;
+  .tonnetz-readout,
+  .audit-readout {
+    border: 1px solid #999 !important;
+    padding: 4px 6px !important;
+    font-size: 9px !important;
+    line-height: 1.25 !important;
   }
-}
-
-/* A4 print override */
-@media print and (width: 210mm) {
-  @page {
-    size: A4;
-    margin: 12mm;
+  .score-strip-wrap {
+    grid-column: 1 / -1;
+    border: 1px solid #888 !important;
+    padding: 6px !important;
+    max-width: 100% !important;
+  }
+  .score-strip-wrap svg {
+    max-height: 115px !important;
+    width: 100% !important;
+  }
+  .mixer-panel {
+    grid-column: 1 / -1;
+    border: 1px solid #888 !important;
+    padding: 6px !important;
+    max-width: 100% !important;
+  }
+  .mixer-btn {
+    border: 1px solid #666 !important;
+    min-height: 20px !important;
+    padding: 2px 6px !important;
+    font-size: 9px !important;
+  }
+  .print-colophon {
+    grid-column: 1 / -1;
+    font-size: 9px !important;
+    padding: 4px 6px !important;
+    border-top: 1px solid #888 !important;
   }
 }
