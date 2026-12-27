@@ -165,6 +165,21 @@
           <span class="audit-value" id="audit-value">Generate artwork to see the audit.</span>
         </div>
       </div>
+
+      <!-- Interactive Tonnetz / Pitch-Class Harmonic Orbit -->
+      <div class="tonnetz-panel" role="group" aria-label="Tonnetz pitch-class harmonic orbit">
+        <div class="tonnetz-header">
+          <span class="tonnetz-title">Harmonic Orbit</span>
+          <button id="export-harmonic-json" class="tonnetz-export" type="button" aria-label="Export harmonic analysis JSON">JSON</button>
+        </div>
+        <div class="tonnetz-filters" id="tonnetz-filters" role="group" aria-label="Harmonic highlight filters">
+          <!-- Filter buttons injected by app.js via safe DOM APIs -->
+        </div>
+        <svg id="tonnetz-svg" class="tonnetz-svg" viewBox="0 0 280 280" role="img" aria-label="Interactive 12-pitch-class circle-of-fifths harmonic orbit. Click a beat on the score strip to see its chord polygon.">
+          <!-- populated by app.js via safe DOM APIs -->
+        </svg>
+        <p class="tonnetz-readout" id="tonnetz-readout" aria-live="polite">Generate artwork to see the harmonic orbit.</p>
+      </div>
     </section>
 
     <!-- Right panel: telemetry -->

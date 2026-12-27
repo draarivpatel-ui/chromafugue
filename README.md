@@ -71,6 +71,22 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 - **Export Score SVG**: one-click download of the score strip as a standalone, XML-escaped SVG file
 - Built with safe `createElementNS` DOM APIs (zero raw `innerHTML`), works fully offline, degrades cleanly with `prefers-reduced-motion`
 
+### 4-Voice Mute/Solo Mixer + Live Counterpoint Audit
+
+Per-voice mute and solo toggles (SATB labels: Soprano, Alto, Tenor, Bass) with a live counterpoint audit readout showing consonance percentage, parallel fifth/octave counts, voice range spans, and unique pitch-class count. Mixer state respects playback and audit but never alters the canonical score or MIDI export.
+
+### Interactive Tonnetz / Pitch-Class Harmonic Orbit
+
+A 12-pitch-class Circle-of-Fifths SVG that analyzes the active fugue score in real time. Active pitch classes light up on the orbit, and chord polygon edges connect concurrent SATB voices at the selected beat. Five harmonic-highlight filter buttons (all >= 44x44px) let judges isolate specific musical moments:
+
+- **All Beats**: shows the complete harmonic trajectory
+- **Strong Consonances (P5/3rd)**: highlights beats with perfect fifths or thirds between voices
+- **Cadence Beats**: highlights bar-end and final beats
+- **Dissonant Tension**: highlights beats with seconds, tritones, or sevenths
+- **Subject Entries**: highlights beats where fugal subject/answer entries occur
+
+Each filter shows real computed percentages and a voice interval breakdown. Clicking any beat on the score strip updates the orbit to show that beat's chord polygon. Built with pure `createElementNS` (zero `innerHTML`), WCAG AA contrast in both light and dark themes, and included in the 1-page print colophon (Letter and A4).
+
 ### Exports
 
 - **PNG**: high-resolution (2x upscaled) artwork image
@@ -79,6 +95,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 - **JSON**: deterministic composition with params, note events, telemetry, and hash
 - **Gallery Poster**: 1200x1600 framed exhibition poster SVG with exact Voronoi vector geometry and a typographic colophon strip (palette, engine, polygon count, scale, root, tempo, fugal mode, answer interval, seed, fingerprint). Fully self-contained vector, XML-escaped text, zero external fonts.
 - **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
+- **Harmonic Analysis JSON**: deterministic export of the full Tonnetz analysis including pitch-class counts, interval spectrum, filter statistics, and beat-by-beat chord trajectory.
 - **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal.
 
 ## Architecture
@@ -86,7 +103,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v8-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v10-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -100,7 +117,10 @@ src/
     export.js           MIDI binary, SVG vector, gallery poster, composition JSON, PNG upscale
     share.js            #fugue= hash encode/decode for zero-backend shareable links
     scorestrip.js       Interactive 4-voice counterpoint score strip model + SVG serializer
-tests/                  527 deterministic Node unit tests
+    mixer.js            4-voice mute/solo mixer state machine (SATB labels)
+    audit.js            Live counterpoint audit: consonance, parallel 5ths/8ves, ranges
+    tonnetz.js          Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
+tests/                  790 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -125,7 +145,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 527 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 790 unit tests.
 
 ## Browser Support
 

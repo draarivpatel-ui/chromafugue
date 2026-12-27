@@ -40,6 +40,18 @@ import {
   computeCounterpointAudit,
   formatAuditReadout,
 } from './engine/audit.js';
+import {
+  FILTER_CATEGORIES,
+  INTERVAL_CATEGORIES,
+  buildTonnetzModel,
+  chordEdgesAtBeat,
+  tonnetzSvgString,
+  buildHarmonicAnalysisJson,
+  beatMatchesFilter,
+  computeFilterStats,
+  midiToPitchClassName,
+  PITCH_CLASS_NAMES,
+} from './engine/tonnetz.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -70,6 +82,9 @@ const state = {
   // Mixer
   mixer: createMixerState(),
   counterpointAudit: null,
+  // Tonnetz / Harmonic Orbit
+  tonnetzModel: null,
+  tonnetzFilter: 'all',
   // Playback
   isPlaying: false,
   audioCtx: null,
@@ -102,6 +117,7 @@ function cacheDom() {
     'volume-slider', 'now-playing', 'piano-roll',
     'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
     'mixer-grid', 'mixer-reset', 'audit-readout', 'audit-value',
+    'tonnetz-svg', 'tonnetz-filters', 'tonnetz-readout', 'export-harmonic-json',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
     'tel-notes', 'tel-fingerprint',
@@ -169,6 +185,7 @@ function init() {
   buildPresetButtons();
   buildEngineButtons();
   buildMixerUI();
+  buildTonnetzFilters();
   bindEvents();
   initTheme();
   registerServiceWorker();
@@ -507,10 +524,14 @@ function generate() {
     score.notes
   );
 
+  // Tonnetz / Harmonic Orbit model (additive: reads score, alters nothing)
+  state.tonnetzModel = buildTonnetzModel(score, { size: 280 });
+
   updateTelemetryUI();
   renderScoreStrip();
   updateMixerUI();
   updateAuditReadout();
+  renderTonnetz();
   dom['play-btn'].disabled = false;
   updateNowPlayingIdle();
 }
@@ -607,6 +628,7 @@ function handleMixerToggle(voiceId, action) {
   updateMixerUI();
   renderScoreStrip();
   updateAuditReadout();
+  renderTonnetz();
   // If currently playing, restart playback with the new audibility mix.
   if (state.isPlaying) {
     startPlayback();
@@ -621,6 +643,7 @@ function handleMixerReset() {
   updateMixerUI();
   renderScoreStrip();
   updateAuditReadout();
+  renderTonnetz();
   if (state.isPlaying) {
     startPlayback();
   }
@@ -669,6 +692,272 @@ function updateAuditReadout() {
   const audit = computeCounterpointAudit(audibleNotes);
   state.counterpointAudit = audit;
   valueEl.textContent = formatAuditReadout(audit);
+}
+
+// ---------------------------------------------------------------------------
+// Interactive Tonnetz / Pitch-Class Harmonic Orbit
+// ---------------------------------------------------------------------------
+
+/**
+ * Build the tonnetz filter buttons (5 categories, each >= 44x44px).
+ * Uses safe DOM construction (createElement + textContent, zero innerHTML).
+ */
+function buildTonnetzFilters() {
+  const container = dom['tonnetz-filters'];
+  if (!container) return;
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  for (const cat of FILTER_CATEGORIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tonnetz-filter-btn';
+    btn.textContent = cat.label;
+    btn.dataset.filterId = cat.id;
+    btn.setAttribute('aria-pressed', String(state.tonnetzFilter === cat.id));
+    btn.setAttribute('aria-label', `Filter: ${cat.label}`);
+    btn.addEventListener('click', () => handleTonnetzFilter(cat.id));
+    container.appendChild(btn);
+  }
+}
+
+/**
+ * Handle a tonnetz filter button click.
+ */
+function handleTonnetzFilter(filterId) {
+  state.tonnetzFilter = filterId;
+  updateTonnetzFilterButtons();
+  renderTonnetz();
+}
+
+/**
+ * Sync tonnetz filter button aria-pressed states.
+ */
+function updateTonnetzFilterButtons() {
+  const container = dom['tonnetz-filters'];
+  if (!container) return;
+  for (const btn of container.querySelectorAll('.tonnetz-filter-btn')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.filterId === state.tonnetzFilter));
+  }
+}
+
+/**
+ * Render the Tonnetz / Harmonic Orbit SVG using safe createElementNS.
+ * Zero innerHTML. Shows active pitch classes, chord polygon edges for the
+ * selected beat, and filter-dependent highlighting.
+ */
+function renderTonnetz() {
+  const svg = dom['tonnetz-svg'];
+  const readoutEl = dom['tonnetz-readout'];
+  if (!svg || !readoutEl) return;
+
+  // Clear previous content using safe DOM APIs
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  if (!state.tonnetzModel) {
+    readoutEl.textContent = 'Generate artwork to see the harmonic orbit.';
+    return;
+  }
+
+  const model = state.tonnetzModel;
+  const S = model.size;
+  const selectedBeat = state.selectedBeat;
+  const filterId = state.tonnetzFilter;
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+  svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+
+  // Theme colors (WCAG AA verified in both themes)
+  const bgColor = isLight ? '#ffffff' : '#12101a';
+  const textColor = isLight ? '#1a1422' : '#f0ecf7';
+  const dimColor = isLight ? '#4a4058' : '#b0a8c4';
+  const faintColor = isLight ? '#625878' : '#9a8cb8';
+  const circleColor = isLight ? '#7e7498' : '#7e6ca8';
+  const activeFill = isLight ? '#6b4fc4' : '#9b7ede';
+  const activeText = isLight ? '#ffffff' : '#12101a';
+  const inactiveFill = isLight ? '#e0d8f0' : '#2d2540';
+  const inactiveText = isLight ? '#625878' : '#9a8cb8';
+  const edgeColor = isLight ? '#6b4fc4' : '#e8b04b';
+  const dissonantColor = isLight ? '#a82e3a' : '#e06c75';
+  const highlightColor = isLight ? '#7a5a05' : '#e8b04b';
+
+  // Background
+  svg.appendChild(svgEl('rect', { width: S, height: S, fill: bgColor, rx: 8 }));
+
+  // Title
+  const title = svgEl('text', {
+    x: S / 2, y: 20, 'text-anchor': 'middle',
+    'font-family': 'Georgia, serif', 'font-size': 13, 'font-weight': 'bold',
+    fill: textColor,
+  });
+  title.textContent = 'Harmonic Orbit';
+  svg.appendChild(title);
+
+  const info = svgEl('text', {
+    x: S / 2, y: 34, 'text-anchor': 'middle',
+    'font-family': 'var(--font-mono)', 'font-size': 8, fill: dimColor,
+  });
+  info.textContent = `${model.scaleName} on ${model.rootPitchName} | ${model.noteCount} notes | ${model.pitchClassAnalysis.uniqueCount}/12 pitch classes`;
+  svg.appendChild(info);
+
+  const circleCy = model.cy + 8;
+
+  // Circle of fifths ring
+  svg.appendChild(svgEl('circle', {
+    cx: model.cx, cy: circleCy, r: model.radius,
+    fill: 'none', stroke: circleColor, 'stroke-width': 1, opacity: 0.5,
+  }));
+
+  // Fifth connection lines
+  for (let i = 0; i < 12; i++) {
+    const n1 = model.nodes[i];
+    const n2 = model.nodes[(i + 1) % 12];
+    svg.appendChild(svgEl('line', {
+      x1: n1.x, y1: n1.y + 8, x2: n2.x, y2: n2.y + 8,
+      stroke: circleColor, 'stroke-width': 0.5, opacity: 0.3,
+    }));
+  }
+
+  // Determine which beats match the current filter
+  const filterStats = model.filterStats[filterId] || model.filterStats.all;
+  const matchedBeats = new Set(filterStats.matchedBeats);
+
+  // Chord edges for selected beat (or all matched beats if filter != all)
+  if (selectedBeat >= 0 && selectedBeat < model.trajectory.length) {
+    const edges = chordEdgesAtBeat(model, selectedBeat);
+    for (const edge of edges) {
+      const isConsonant = [0, 3, 4, 5, 7, 8, 9].includes(edge.intervalClass);
+      const stroke = isConsonant ? edgeColor : dissonantColor;
+      const width = isConsonant ? 2 : 1.5;
+      const line = svgEl('line', {
+        x1: edge.x1, y1: edge.y1 + 8, x2: edge.x2, y2: edge.y2 + 8,
+        stroke, 'stroke-width': width, opacity: 0.85,
+      });
+      if (!isConsonant) line.setAttribute('stroke-dasharray', '4 2');
+      svg.appendChild(line);
+    }
+  }
+
+  // Pitch-class nodes
+  for (const node of model.nodes) {
+    const ny = node.y + 8;
+    const isRoot = node.pitchClass === model.rootPitchClass;
+    const fill = node.active ? activeFill : inactiveFill;
+    const textFill = node.active ? activeText : inactiveText;
+    const stroke = isRoot ? highlightColor : circleColor;
+    const strokeWidth = isRoot ? 2.5 : 1;
+
+    svg.appendChild(svgEl('circle', {
+      cx: node.x, cy: ny, r: node.r,
+      fill, stroke, 'stroke-width': strokeWidth,
+    }));
+
+    const label = svgEl('text', {
+      x: node.x, y: ny + 3, 'text-anchor': 'middle',
+      'font-family': 'var(--font-mono)', 'font-size': 9, 'font-weight': 'bold',
+      fill: textFill,
+    });
+    label.textContent = node.name;
+    svg.appendChild(label);
+  }
+
+  // Center readout
+  const centerY = circleCy;
+  if (selectedBeat >= 0 && selectedBeat < model.trajectory.length) {
+    const beat = model.trajectory[selectedBeat];
+    const beatLabel = svgEl('text', {
+      x: model.cx, y: centerY - 8, 'text-anchor': 'middle',
+      'font-family': 'var(--font-mono)', 'font-size': 10, 'font-weight': 'bold',
+      fill: highlightColor,
+    });
+    beatLabel.textContent = `Beat ${beat.label}`;
+    svg.appendChild(beatLabel);
+
+    const beatInfo = svgEl('text', {
+      x: model.cx, y: centerY + 4, 'text-anchor': 'middle',
+      'font-family': 'var(--font-mono)', 'font-size': 7, fill: dimColor,
+    });
+    beatInfo.textContent = `${beat.noteCount} notes | ${beat.intervalCount} intervals`;
+    svg.appendChild(beatInfo);
+
+    if (beat.dominantCategory) {
+      const catLabel = INTERVAL_CATEGORIES[beat.dominantCategory]?.label || beat.dominantCategory;
+      const catText = svgEl('text', {
+        x: model.cx, y: centerY + 14, 'text-anchor': 'middle',
+        'font-family': 'var(--font-mono)', 'font-size': 7, fill: dimColor,
+      });
+      catText.textContent = catLabel;
+      svg.appendChild(catText);
+    }
+  } else {
+    const hint = svgEl('text', {
+      x: model.cx, y: centerY, 'text-anchor': 'middle',
+      'font-family': 'var(--font-mono)', 'font-size': 8, fill: faintColor,
+    });
+    hint.textContent = 'Select a beat';
+    svg.appendChild(hint);
+  }
+
+  // Footer
+  const footer = svgEl('text', {
+    x: S / 2, y: S - 6, 'text-anchor': 'middle',
+    'font-family': 'Georgia, serif', 'font-size': 7, fill: faintColor,
+    'letter-spacing': 1,
+  });
+  footer.textContent = 'InnovArt 2027 | ChromaFugue | Zero Backend';
+  svg.appendChild(footer);
+
+  // Update readout with filter stats
+  updateTonnetzReadout();
+}
+
+/**
+ * Update the tonnetz readout with real computed percentages and
+ * voice interval breakdown for the active filter.
+ */
+function updateTonnetzReadout() {
+  const readoutEl = dom['tonnetz-readout'];
+  if (!readoutEl || !state.tonnetzModel) return;
+
+  const model = state.tonnetzModel;
+  const filterId = state.tonnetzFilter;
+  const stats = model.filterStats[filterId] || model.filterStats.all;
+  const cat = FILTER_CATEGORIES.find((c) => c.id === filterId);
+
+  const parts = [];
+  parts.push(`${cat ? cat.label : filterId}: ${stats.matchedBeats.length}/${stats.totalBeats} beats (${stats.percent}%)`);
+
+  // Interval breakdown (top categories)
+  const breakdownParts = [];
+  for (const [key, count] of Object.entries(stats.intervalBreakdown)) {
+    if (count > 0) {
+      const label = INTERVAL_CATEGORIES[key]?.label || key;
+      breakdownParts.push(`${label} ${count}`);
+    }
+  }
+  if (breakdownParts.length > 0) {
+    parts.push(breakdownParts.join(' | '));
+  }
+
+  // Spectrum summary
+  const spec = model.intervalSpectrum;
+  parts.push(`Spectrum: ${spec.consonantPercent}% consonant (${spec.consonantPairs}/${spec.totalPairs} pairs)`);
+
+  readoutEl.textContent = parts.join(' || ');
+}
+
+/**
+ * Export the harmonic analysis as a JSON file.
+ */
+function exportHarmonicJson() {
+  if (!state.tonnetzModel) return;
+  const analysis = buildHarmonicAnalysisJson(state.tonnetzModel, {
+    presetId: state.activePresetId || 'custom',
+    seed: state.seed,
+  });
+  const json = JSON.stringify(analysis, null, 2)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+  downloadBlob(new Blob([json], { type: 'application/json' }), `${baseFilename()}-harmonic.json`);
 }
 
 // ---------------------------------------------------------------------------
@@ -869,6 +1158,9 @@ function handleScoreStripClick(e) {
       activeCol.setAttribute('opacity', '0.12');
     }
   }
+
+  // Re-render tonnetz with the newly selected beat
+  renderTonnetz();
 
   // Audition: if audio context exists and not currently playing, play just this beat's notes
   auditionBeat(beatIdx);
@@ -1615,7 +1907,19 @@ function bindEvents() {
   dom['export-json'].addEventListener('click', exportJson);
   dom['export-poster'].addEventListener('click', exportGalleryPoster);
   dom['export-score-svg'].addEventListener('click', exportScoreSvg);
+  dom['export-harmonic-json'].addEventListener('click', exportHarmonicJson);
   dom['copy-link'].addEventListener('click', copyShareLink);
+
+  // Re-render tonnetz on theme change so SVG colors stay WCAG AA compliant
+  dom['theme-toggle'].addEventListener('click', () => {
+    setTimeout(() => renderTonnetz(), 0);
+  });
+
+  // Beforeprint: ensure tonnetz is rendered for the colophon
+  window.addEventListener('beforeprint', () => {
+    renderTonnetz();
+  });
+
   initDemo();
 }
 

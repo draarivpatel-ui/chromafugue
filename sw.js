@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v9-static';
+const CACHE_NAME = 'chromafugue-v10-static';
 
 const PRECACHE_URLS = [
   './',
@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   'src/engine/scorestrip.js',
   'src/engine/mixer.js',
   'src/engine/audit.js',
+  'src/engine/tonnetz.js',
 ];
 
 self.addEventListener('install', (event) => {

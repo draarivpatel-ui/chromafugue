@@ -789,6 +789,120 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   opacity: 0.3;
 }
 
+/* Interactive Tonnetz / Pitch-Class Harmonic Orbit */
+.tonnetz-panel {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.tonnetz-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tonnetz-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.tonnetz-export {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 4px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.tonnetz-export:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.tonnetz-export:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tonnetz-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tonnetz-filter-btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 6px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: all 0.15s;
+}
+
+.tonnetz-filter-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.tonnetz-filter-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tonnetz-filter-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--active-border);
+}
+
+.tonnetz-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.tonnetz-readout {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
 /* Telemetry */
 .telemetry-list {
   margin: 0 0 24px;
@@ -1046,28 +1160,81 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   }
 }
 
-/* Print: show mixer state and audit readout in the colophon */
+/* Print: 1-page Letter/A4 colophon with mixer, audit, score strip, and tonnetz */
 @media print {
+  @page {
+    size: letter;
+    margin: 0.5in;
+  }
   .demo-dock,
   .demo-launch,
   .theme-toggle,
   .transport,
   .export-grid,
-  .preset-bar {
+  .preset-bar,
+  .tonnetz-filters,
+  .tonnetz-export {
     display: none !important;
   }
-  .mixer-panel {
+  body {
+    background: #ffffff;
+    color: #1a1422;
+  }
+  .studio {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+  }
+  .panel {
+    border: none;
+    box-shadow: none;
+    padding: 8px;
+    break-inside: avoid;
+  }
+  .controls-panel,
+  .telemetry-panel {
+    display: none;
+  }
+  .stage-panel {
+    display: block;
+  }
+  .canvas-wrap {
+    max-width: 300px;
+    margin: 0 auto 8px;
+  }
+  .mixer-panel,
+  .tonnetz-panel {
     border: 1px solid #999;
     break-inside: avoid;
+    max-width: 100%;
+    margin-bottom: 8px;
   }
   .mixer-btn {
     border: 1px solid #666;
   }
-  .audit-readout {
+  .audit-readout,
+  .tonnetz-readout {
     border: 1px solid #999;
     break-inside: avoid;
   }
   .score-strip-wrap {
     break-inside: avoid;
+    max-width: 100%;
+    margin-bottom: 8px;
+  }
+  .tonnetz-svg {
+    max-width: 280px;
+    margin: 0 auto;
+  }
+  .app-footer {
+    display: none;
+  }
+}
+
+/* A4 print override */
+@media print and (width: 210mm) {
+  @page {
+    size: A4;
+    margin: 12mm;
   }
 }
