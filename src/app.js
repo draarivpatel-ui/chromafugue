@@ -27,6 +27,19 @@ import {
   beatIndexAtX,
   scoreStripSvgString,
 } from './engine/scorestrip.js';
+import {
+  MIXER_VOICES,
+  createMixerState,
+  toggleMute,
+  toggleSolo,
+  resetMixer,
+  audibilityMap,
+  filterAudibleNotes,
+} from './engine/mixer.js';
+import {
+  computeCounterpointAudit,
+  formatAuditReadout,
+} from './engine/audit.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -54,6 +67,9 @@ const state = {
   selectedBeat: -1,
   telemetry: null,
   activePresetId: null,
+  // Mixer
+  mixer: createMixerState(),
+  counterpointAudit: null,
   // Playback
   isPlaying: false,
   audioCtx: null,
@@ -85,6 +101,7 @@ function cacheDom() {
     'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
     'volume-slider', 'now-playing', 'piano-roll',
     'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
+    'mixer-grid', 'mixer-reset', 'audit-readout', 'audit-value',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
     'tel-notes', 'tel-fingerprint',
@@ -151,6 +168,7 @@ function init() {
   cacheDom();
   buildPresetButtons();
   buildEngineButtons();
+  buildMixerUI();
   bindEvents();
   initTheme();
   registerServiceWorker();
@@ -491,6 +509,8 @@ function generate() {
 
   updateTelemetryUI();
   renderScoreStrip();
+  updateMixerUI();
+  updateAuditReadout();
   dom['play-btn'].disabled = false;
   updateNowPlayingIdle();
 }
@@ -521,6 +541,134 @@ function updateTelemetryUI() {
   dom['tel-consonance'].textContent = t.consonanceRatio !== null ? `${t.consonanceRatio}%` : '--';
   dom['tel-notes'].textContent = String(state.score?.notes.length ?? 0);
   dom['tel-fingerprint'].textContent = t.fingerprint;
+}
+
+// ---------------------------------------------------------------------------
+// 4-Voice Mute/Solo Mixer + Live Counterpoint Audit
+// ---------------------------------------------------------------------------
+
+/**
+ * Build the mixer UI: one row per voice with Mute and Solo toggle buttons.
+ * Uses safe DOM construction (createElement + textContent, zero innerHTML
+ * with dynamic data). Buttons are >= 44x44px for WCAG 2.5.8.
+ */
+function buildMixerUI() {
+  const container = dom['mixer-grid'];
+  if (!container) return;
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  for (const voice of MIXER_VOICES) {
+    const row = document.createElement('div');
+    row.className = 'mixer-row';
+    row.dataset.voiceId = voice.id;
+
+    const label = document.createElement('span');
+    label.className = `mixer-voice-label voice-${voice.id}`;
+    label.textContent = voice.label;
+    row.appendChild(label);
+
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    muteBtn.className = 'mixer-btn mixer-btn-mute';
+    muteBtn.textContent = 'Mute';
+    muteBtn.dataset.voiceId = voice.id;
+    muteBtn.dataset.action = 'mute';
+    muteBtn.setAttribute('aria-pressed', 'false');
+    muteBtn.setAttribute('aria-label', `Mute ${voice.label}`);
+    muteBtn.addEventListener('click', () => handleMixerToggle(voice.id, 'mute'));
+    row.appendChild(muteBtn);
+
+    const soloBtn = document.createElement('button');
+    soloBtn.type = 'button';
+    soloBtn.className = 'mixer-btn mixer-btn-solo';
+    soloBtn.textContent = 'Solo';
+    soloBtn.dataset.voiceId = voice.id;
+    soloBtn.dataset.action = 'solo';
+    soloBtn.setAttribute('aria-pressed', 'false');
+    soloBtn.setAttribute('aria-label', `Solo ${voice.label}`);
+    soloBtn.addEventListener('click', () => handleMixerToggle(voice.id, 'solo'));
+    row.appendChild(soloBtn);
+
+    container.appendChild(row);
+  }
+}
+
+/**
+ * Handle a mute or solo toggle click.
+ * Updates mixer state, refreshes the UI, re-renders the score strip with
+ * dimmed lanes, updates the audit readout, and restarts playback if active.
+ */
+function handleMixerToggle(voiceId, action) {
+  if (action === 'mute') {
+    state.mixer = toggleMute(state.mixer, voiceId);
+  } else if (action === 'solo') {
+    state.mixer = toggleSolo(state.mixer, voiceId);
+  }
+  updateMixerUI();
+  renderScoreStrip();
+  updateAuditReadout();
+  // If currently playing, restart playback with the new audibility mix.
+  if (state.isPlaying) {
+    startPlayback();
+  }
+}
+
+/**
+ * Reset all mutes and solos to default.
+ */
+function handleMixerReset() {
+  state.mixer = resetMixer();
+  updateMixerUI();
+  renderScoreStrip();
+  updateAuditReadout();
+  if (state.isPlaying) {
+    startPlayback();
+  }
+}
+
+/**
+ * Sync mixer button aria-pressed states and row dimming with current state.
+ */
+function updateMixerUI() {
+  const container = dom['mixer-grid'];
+  if (!container) return;
+  const audible = audibilityMap(state.mixer);
+
+  for (const row of container.querySelectorAll('.mixer-row')) {
+    const voiceId = row.dataset.voiceId;
+    const muteBtn = row.querySelector('.mixer-btn-mute');
+    const soloBtn = row.querySelector('.mixer-btn-solo');
+    if (muteBtn) {
+      muteBtn.setAttribute('aria-pressed', String(!!state.mixer.muted[voiceId]));
+    }
+    if (soloBtn) {
+      soloBtn.setAttribute('aria-pressed', String(!!state.mixer.soloed[voiceId]));
+    }
+    // Dim the row when the voice is not audible.
+    row.classList.toggle('mixer-row-dimmed', !audible[voiceId]);
+  }
+}
+
+/**
+ * Compute and display the live counterpoint audit readout.
+ * Uses only the audible (unmuted) notes when the mixer is active.
+ * Built with pure textContent, zero innerHTML.
+ */
+function updateAuditReadout() {
+  const valueEl = dom['audit-value'];
+  if (!valueEl) return;
+
+  if (!state.score || state.score.notes.length === 0) {
+    state.counterpointAudit = null;
+    valueEl.textContent = 'Generate artwork to see the audit.';
+    return;
+  }
+
+  // Audit runs on audible notes only (respects mute/solo).
+  const audibleNotes = filterAudibleNotes(state.score.notes, state.mixer);
+  const audit = computeCounterpointAudit(audibleNotes);
+  state.counterpointAudit = audit;
+  valueEl.textContent = formatAuditReadout(audit);
 }
 
 // ---------------------------------------------------------------------------
@@ -623,28 +771,35 @@ function renderScoreStrip() {
   });
   svg.appendChild(activeHighlight);
 
-  // Lane backgrounds + labels
+  // Lane backgrounds + labels (dimmed when voice is muted/soloed-out)
+  const audible = audibilityMap(state.mixer);
   for (const lane of model.lanes) {
-    svg.appendChild(svgEl('rect', {
+    const isAudible = audible[lane.id];
+    const laneBg = svgEl('rect', {
       x: model.leftPad, y: lane.y, width: model.gridW, height: lane.height,
       fill: lane.color, opacity: 0.06, rx: 2,
-    }));
+    });
+    if (!isAudible) laneBg.classList.add('lane-dimmed');
+    svg.appendChild(laneBg);
     const laneLabel = svgEl('text', {
       x: model.leftPad - 4, y: lane.y + lane.height / 2 + 3, 'text-anchor': 'end',
       'font-family': 'var(--font-mono)', 'font-size': 8, 'font-weight': 'bold',
       fill: `var(--voice-${lane.id}-label, ${lane.color})`,
     });
+    if (!isAudible) laneLabel.classList.add('lane-label-dimmed');
     laneLabel.textContent = lane.label;
     svg.appendChild(laneLabel);
   }
 
-  // Note rectangles
+  // Note rectangles (dimmed when voice is muted/soloed-out)
   const notesGroup = svgEl('g', { id: 'score-strip-notes' });
   for (const r of model.noteRects) {
-    notesGroup.appendChild(svgEl('rect', {
+    const rect = svgEl('rect', {
       x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5,
       fill: r.color, opacity: r.opacity,
-    }));
+    });
+    if (!audible[r.voice]) rect.classList.add('lane-dimmed');
+    notesGroup.appendChild(rect);
   }
   svg.appendChild(notesGroup);
 
@@ -735,8 +890,8 @@ function auditionBeat(beatIdx) {
   const beatDuration = 60 / state.tempo;
   const startTime = ctx.currentTime + 0.02;
 
-  // Find full note events for this beat from the score
-  const beatNotes = state.score.notes.filter(
+  // Find full note events for this beat from the score (audible voices only)
+  const beatNotes = filterAudibleNotes(state.score.notes, state.mixer).filter(
     (n) => n.startBeat < beatIdx + 1 && n.startBeat + n.durationBeats > beatIdx
   );
   for (const note of beatNotes) {
@@ -857,12 +1012,14 @@ function startPlayback() {
   const startTime = ctx.currentTime + 0.1;
   state.playStartTime = startTime;
 
-  for (const note of state.score.notes) {
+  // Only play notes from audible voices (respects mute/solo mixer).
+  const audibleNotes = filterAudibleNotes(state.score.notes, state.mixer);
+  for (const note of audibleNotes) {
     const noteTime = startTime + note.startBeat * beatDuration;
     playNote(ctx, state.masterGain, note, noteTime, beatDuration);
   }
 
-  // Scanhead + playhead animation
+  // Scanhead + playhead animation (uses full score for timing)
   const totalBeats = Math.max(...state.score.notes.map((n) => n.startBeat + n.durationBeats), 1);
   const totalDuration = totalBeats * beatDuration;
   animateScanhead(startTime, totalDuration, totalBeats, beatDuration);
@@ -1443,6 +1600,7 @@ function bindEvents() {
     generate();
   });
   dom['play-btn'].addEventListener('click', togglePlayback);
+  dom['mixer-reset'].addEventListener('click', handleMixerReset);
   dom['volume-slider'].addEventListener('input', () => {
     state.volume = parseInt(dom['volume-slider'].value, 10) / 100;
     if (state.masterGain) {

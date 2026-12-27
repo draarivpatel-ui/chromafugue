@@ -617,9 +617,9 @@ test('v5: extractFugueHash returns null when absent', () => {
 // SW v8 cache name
 // ---------------------------------------------------------------------------
 
-test('v5: sw.js cache name is chromafugue-v8-static', () => {
+test('v5: sw.js cache name is chromafugue-v9-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v8-static'"), 'sw.js must use v8 cache name');
+  assert.ok(sw.includes("'chromafugue-v9-static'"), 'sw.js must use v9 cache name');
 });
 
 test('v5: sw.js precaches share.js', () => {

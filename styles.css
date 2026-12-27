@@ -631,6 +631,164 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   word-break: break-word;
 }
 
+/* 4-Voice Mute/Solo Mixer + Counterpoint Audit */
+.mixer-panel {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.mixer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.mixer-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mixer-reset {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 4px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  transition: all 0.2s;
+}
+
+.mixer-reset:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.mixer-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mixer-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mixer-voice-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+
+.mixer-voice-label.voice-bell { color: var(--voice-bell-label); }
+.mixer-voice-label.voice-melody { color: var(--voice-melody-label); }
+.mixer-voice-label.voice-pad { color: var(--voice-pad-label); }
+.mixer-voice-label.voice-bass { color: var(--voice-bass-label); }
+
+.mixer-btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 6px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  transition: all 0.15s;
+}
+
+.mixer-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.mixer-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mixer-btn[aria-pressed="true"].mixer-btn-mute {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+}
+
+.mixer-btn[aria-pressed="true"].mixer-btn-solo {
+  background: var(--gold);
+  color: var(--bg);
+  border-color: var(--gold);
+}
+
+.mixer-row.mixer-row-dimmed .mixer-voice-label {
+  opacity: 0.35;
+}
+
+.mixer-row.mixer-row-dimmed .mixer-btn:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+
+/* Audit readout */
+.audit-readout {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.audit-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-faint);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.audit-value {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Dimmed score strip lanes (muted voices) */
+.score-strip .lane-dimmed {
+  opacity: 0.15;
+}
+
+.score-strip .lane-label-dimmed {
+  opacity: 0.3;
+}
+
 /* Telemetry */
 .telemetry-list {
   margin: 0 0 24px;
@@ -885,5 +1043,31 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   }
   .scanhead {
     display: none;
+  }
+}
+
+/* Print: show mixer state and audit readout in the colophon */
+@media print {
+  .demo-dock,
+  .demo-launch,
+  .theme-toggle,
+  .transport,
+  .export-grid,
+  .preset-bar {
+    display: none !important;
+  }
+  .mixer-panel {
+    border: 1px solid #999;
+    break-inside: avoid;
+  }
+  .mixer-btn {
+    border: 1px solid #666;
+  }
+  .audit-readout {
+    border: 1px solid #999;
+    break-inside: avoid;
+  }
+  .score-strip-wrap {
+    break-inside: avoid;
   }
 }

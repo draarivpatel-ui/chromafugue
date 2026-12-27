@@ -150,6 +150,21 @@
         </svg>
         <p class="score-strip-readout" id="score-strip-readout" aria-live="polite">Generate artwork to see the 4-voice score.</p>
       </div>
+
+      <!-- 4-Voice Mute/Solo Mixer + Live Counterpoint Audit -->
+      <div class="mixer-panel" role="group" aria-label="4-voice mute and solo mixer">
+        <div class="mixer-header">
+          <span class="mixer-title">Voice Mixer</span>
+          <button id="mixer-reset" class="mixer-reset" type="button" aria-label="Reset all mutes and solos">Reset</button>
+        </div>
+        <div class="mixer-grid" id="mixer-grid">
+          <!-- Mixer voice rows injected by app.js via safe DOM APIs -->
+        </div>
+        <div class="audit-readout" id="audit-readout" aria-live="polite">
+          <span class="audit-label">Counterpoint Audit</span>
+          <span class="audit-value" id="audit-value">Generate artwork to see the audit.</span>
+        </div>
+      </div>
     </section>
 
     <!-- Right panel: telemetry -->
