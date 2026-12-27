@@ -17,7 +17,9 @@ import {
   stringifyCompositionJson,
   pixelsToPngDataUrl,
   upscalePixels,
+  galleryPosterSvg,
 } from './engine/export.js';
+import { encodeFugueHash, decodeFugueHash, extractFugueHash } from './engine/share.js';
 import { createRng } from './engine/prng.js';
 
 // ---------------------------------------------------------------------------
@@ -78,6 +80,7 @@ function cacheDom() {
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
     'tel-notes', 'tel-fingerprint',
     'export-png', 'export-svg', 'export-midi', 'export-json',
+    'export-poster', 'copy-link',
     'demo-dock', 'demo-step', 'demo-title', 'demo-body', 'demo-prev', 'demo-next',
     'demo-close', 'demo-dots', 'demo-launch',
   ];
@@ -142,10 +145,96 @@ function init() {
   bindEvents();
   initTheme();
   registerServiceWorker();
-  // Load first preset immediately for vivid initial artwork.
-  // loadPreset calls buildParamSliders and generate, so no separate
-  // buildParamSliders call is needed here (avoids a redundant DOM rebuild).
-  loadPreset('cathedral-fugue');
+  // Check for a shared composition link before loading the default preset.
+  const shared = applyFugueHashFromUrl();
+  if (!shared) {
+    // Load first preset immediately for vivid initial artwork.
+    // loadPreset calls buildParamSliders and generate, so no separate
+    // buildParamSliders call is needed here (avoids a redundant DOM rebuild).
+    loadPreset('cathedral-fugue');
+  }
+}
+
+/**
+ * Parse #fugue=... from the current URL and apply it to state.
+ * Returns true if a valid hash was found and applied, false otherwise.
+ * Malformed hashes are silently dismissed with zero errors.
+ */
+function applyFugueHashFromUrl() {
+  if (typeof window === 'undefined') return false;
+  const hash = extractFugueHash(window.location.hash);
+  if (!hash) return false;
+  const decoded = decodeFugueHash(hash);
+  if (!decoded) return false;
+
+  // Apply decoded state, falling back to defaults for missing fields.
+  if (decoded.activePresetId) {
+    const preset = getPreset(decoded.activePresetId);
+    if (preset) {
+      loadPreset(decoded.activePresetId);
+      // Override with any explicit params from the hash
+      applyDecodedOverrides(decoded);
+      generate();
+      return true;
+    }
+  }
+
+  // No preset or unknown preset: build state from scratch
+  state.activePresetId = null;
+  state.engine = decoded.engine || 'voronoi';
+  state.seed = decoded.seed ?? 1147;
+  state.palette = decoded.palette || 'jewel';
+  state.baseHue = decoded.baseHue ?? 0;
+  state.scaleName = decoded.scaleName || 'Baroque Minor';
+  state.tempo = decoded.tempo ?? 72;
+  state.rootMidi = decoded.rootMidi ?? 57;
+  state.fugalMode = decoded.fugalMode ?? true;
+  state.beats = decoded.beats ?? 16;
+  state.scanMode = decoded.scanMode || 'radial';
+  state.engineParams = { ...ENGINE_DEFAULT_PARAMS[state.engine], ...decoded.engineParams, seed: state.seed };
+  state.renderOptions = { ...ENGINE_DEFAULT_RENDER[state.engine], ...decoded.renderOptions };
+  state.renderOptions.palette = state.palette;
+  state.renderOptions.baseHue = state.baseHue;
+
+  syncControlsFromState();
+  updateEngineButtons();
+  updatePresetButtons();
+  buildParamSliders();
+  generate();
+  return true;
+}
+
+/**
+ * Apply explicit hash overrides on top of a loaded preset.
+ */
+function applyDecodedOverrides(decoded) {
+  if (decoded.seed !== undefined) { state.seed = decoded.seed; dom['seed-input'].value = state.seed; }
+  if (decoded.palette !== undefined) { state.palette = decoded.palette; dom['palette-select'].value = state.palette; state.renderOptions.palette = state.palette; }
+  if (decoded.baseHue !== undefined) { state.baseHue = decoded.baseHue; dom['hue-shift'].value = state.baseHue; dom['hue-shift-value'].textContent = state.baseHue; state.renderOptions.baseHue = state.baseHue; }
+  if (decoded.scaleName !== undefined) { state.scaleName = decoded.scaleName; dom['scale-select'].value = state.scaleName; }
+  if (decoded.tempo !== undefined) { state.tempo = decoded.tempo; dom['tempo-slider'].value = state.tempo; dom['tempo-value'].textContent = state.tempo; }
+  if (decoded.rootMidi !== undefined) { state.rootMidi = decoded.rootMidi; dom['root-select'].value = String(state.rootMidi); }
+  if (decoded.fugalMode !== undefined) { state.fugalMode = decoded.fugalMode; dom['fugal-toggle'].checked = state.fugalMode; dom['fugal-mode-label'].textContent = state.fugalMode ? 'Fugue' : 'Parallel'; }
+  if (decoded.beats !== undefined) state.beats = decoded.beats;
+  if (decoded.scanMode !== undefined) state.scanMode = decoded.scanMode;
+  Object.assign(state.engineParams, decoded.engineParams);
+  Object.assign(state.renderOptions, decoded.renderOptions);
+}
+
+/**
+ * Push current state values into all UI controls.
+ */
+function syncControlsFromState() {
+  dom['seed-input'].value = state.seed;
+  dom['palette-select'].value = state.palette;
+  dom['hue-shift'].value = state.baseHue;
+  dom['hue-shift-value'].textContent = state.baseHue;
+  dom['scale-select'].value = state.scaleName;
+  dom['tempo-slider'].value = state.tempo;
+  dom['tempo-value'].textContent = state.tempo;
+  dom['root-select'].value = String(state.rootMidi);
+  dom['fugal-toggle'].checked = state.fugalMode;
+  dom['fugal-mode-label'].textContent = state.fugalMode ? 'Fugue' : 'Parallel';
 }
 
 function registerServiceWorker() {
@@ -844,6 +933,170 @@ function exportJson() {
   downloadBlob(new Blob([json], { type: 'application/json' }), `${baseFilename()}.json`);
 }
 
+/**
+ * Compute the fugal answer interval description for the colophon.
+ */
+function answerIntervalLabel() {
+  if (!state.fugalMode) return 'None (parallel)';
+  const scale = SCALES[state.scaleName] || SCALES['Pentatonic Major'];
+  const degrees = scale.length === 5 ? 3 : 4;
+  return `P5 (+${degrees} deg)`;
+}
+
+/**
+ * Export a 1200x1600 framed gallery poster SVG.
+ * For Voronoi: exact Sutherland-Hodgman vector polygons.
+ * For other engines: embedded high-res PNG in the art area.
+ */
+function exportGalleryPoster() {
+  if (!state.artwork || !state.telemetry) return;
+  const meta = state.artwork.meta;
+
+  const colophon = {
+    paletteName: state.palette,
+    engineName: state.engine,
+    polygonCount: meta.voronoi ? meta.voronoi.seeds.length
+      : meta.lsystem ? meta.lsystem.segments.length
+      : meta.epicycles ? meta.epicycles.points.length
+      : state.artwork.width * state.artwork.height,
+    scaleName: state.scaleName,
+    rootMidi: state.rootMidi,
+    tempo: state.tempo,
+    fugalMode: state.fugalMode,
+    answerInterval: answerIntervalLabel(),
+    seed: state.seed,
+    fingerprint: state.telemetry.fingerprint,
+  };
+
+  let svg;
+  if (state.engine === 'voronoi' && meta.voronoi) {
+    // Rebuild cell colors deterministically (same as exportSvg)
+    const { seeds } = meta.voronoi;
+    const rng = createRng(seeds.length * 7919 + 13);
+    const hues = PALETTES[state.palette] || PALETTES.jewel;
+    const cellColors = seeds.map((_, i) => {
+      const h2 = (hues[i % hues.length] + state.baseHue + rng.range(-15, 15)) % 360;
+      const s = rng.range(0.55, 0.85);
+      const l = rng.range(0.35, 0.65);
+      return hslToRgbLocal(h2, s, l);
+    });
+    svg = galleryPosterSvg(meta.voronoi, cellColors, colophon);
+  } else {
+    // Non-Voronoi: embed upscaled PNG in the poster art area
+    const upscaled = upscalePixels(state.artwork.pixels, state.artwork.width, state.artwork.height, 2);
+    const dataUrl = pixelsToPngDataUrl(upscaled.pixels, upscaled.width, upscaled.height);
+    svg = buildRasterPosterSvg(dataUrl, colophon);
+  }
+
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${baseFilename()}-poster.svg`);
+}
+
+/**
+ * Build a gallery poster SVG with a raster image embedded in the art area.
+ * Used for non-Voronoi engines where exact vector geometry is not available.
+ */
+function buildRasterPosterSvg(dataUrl, colophon) {
+  const POSTER_W = 1200;
+  const POSTER_H = 1600;
+  const ART_SIZE = 1200;
+  const FRAME = 40;
+  const MATTE = 24;
+  const artX = FRAME + MATTE;
+  const artY = FRAME + MATTE;
+  const artW = ART_SIZE - 2 * (FRAME + MATTE);
+  const colY = ART_SIZE;
+  const cx = POSTER_W / 2;
+  const leftX = FRAME + 20;
+  const colW = (POSTER_W - 2 * leftX) / 2;
+  const lineH = 34;
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+  const parts = [];
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${POSTER_W}" height="${POSTER_H}" viewBox="0 0 ${POSTER_W} ${POSTER_H}">`);
+  parts.push(`<rect width="${POSTER_W}" height="${POSTER_H}" fill="#12101a"/>`);
+  parts.push(`<rect x="0" y="0" width="${ART_SIZE}" height="${ART_SIZE}" fill="#1a1622"/>`);
+  parts.push(`<rect x="${FRAME}" y="${FRAME}" width="${ART_SIZE - 2 * FRAME}" height="${ART_SIZE - 2 * FRAME}" fill="#2d2540"/>`);
+  parts.push(`<image href="${dataUrl}" x="${artX}" y="${artY}" width="${artW}" height="${artW}" preserveAspectRatio="xMidYMid slice"/>`);
+  parts.push(`<rect x="${artX}" y="${artY}" width="${artW}" height="${artW}" fill="none" stroke="#e8b04b" stroke-width="2"/>`);
+  parts.push(`<rect x="0" y="${colY}" width="${POSTER_W}" height="${POSTER_H - colY}" fill="#12101a"/>`);
+  parts.push(`<line x1="${FRAME}" y1="${colY}" x2="${POSTER_W - FRAME}" y2="${colY}" stroke="#e8b04b" stroke-width="2"/>`);
+
+  let ty = colY + 50;
+  parts.push(`<text x="${cx}" y="${ty}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="bold" fill="#e8b04b" letter-spacing="4">ChromaFugue</text>`);
+  ty += 20;
+  parts.push(`<text x="${cx}" y="${ty}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="16" fill="#b0a8c4" letter-spacing="6">GALLERY POSTER</text>`);
+  ty += 50;
+
+  const entries = [
+    ['Palette', colophon.paletteName],
+    ['Engine', colophon.engineName],
+    ['Polygons', String(colophon.polygonCount)],
+    ['Scale', colophon.scaleName],
+    ['Root', `MIDI ${colophon.rootMidi}`],
+    ['Tempo', `${colophon.tempo} BPM`],
+    ['Mode', colophon.fugalMode ? 'Fugue' : 'Parallel'],
+    ['Answer', colophon.answerInterval],
+    ['Seed', String(colophon.seed)],
+    ['Fingerprint', colophon.fingerprint],
+  ];
+  for (let i = 0; i < entries.length; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const ex = leftX + col * colW;
+    const ey = ty + row * lineH;
+    parts.push(`<text x="${ex}" y="${ey}" font-family="'SFMono-Regular', Consolas, monospace" font-size="15" fill="#b0a8c4">${esc(entries[i][0])}</text>`);
+    parts.push(`<text x="${ex + 130}" y="${ey}" font-family="'SFMono-Regular', Consolas, monospace" font-size="15" font-weight="bold" fill="#f0ecf7">${esc(entries[i][1])}</text>`);
+  }
+  parts.push(`<text x="${cx}" y="${POSTER_H - 24}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" fill="#b0a8c4" letter-spacing="2">InnovArt 2027 | Generative Art Sonifier | Zero Backend</text>`);
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+
+/**
+ * Copy a shareable #fugue= link encoding the current composition state.
+ */
+function copyShareLink() {
+  const hash = encodeFugueHash({
+    engine: state.engine,
+    seed: state.seed,
+    palette: state.palette,
+    baseHue: state.baseHue,
+    scaleName: state.scaleName,
+    tempo: state.tempo,
+    rootMidi: state.rootMidi,
+    fugalMode: state.fugalMode,
+    beats: state.beats,
+    scanMode: state.scanMode,
+    activePresetId: state.activePresetId,
+    engineParams: state.engineParams,
+    renderOptions: state.renderOptions,
+  });
+  const url = `${window.location.origin}${window.location.pathname}${hash}`;
+  const btn = dom['copy-link'];
+  const done = () => {
+    const prev = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = prev; }, 1600);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(() => fallbackCopy(url, done));
+  } else {
+    fallbackCopy(url, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch { /* clipboard unavailable */ }
+  document.body.removeChild(ta);
+}
+
 // ---------------------------------------------------------------------------
 // Interactive walkthrough (6-step docked tour)
 // ---------------------------------------------------------------------------
@@ -1012,6 +1265,8 @@ function bindEvents() {
   dom['export-svg'].addEventListener('click', exportSvg);
   dom['export-midi'].addEventListener('click', exportMidi);
   dom['export-json'].addEventListener('click', exportJson);
+  dom['export-poster'].addEventListener('click', exportGalleryPoster);
+  dom['copy-link'].addEventListener('click', copyShareLink);
   initDemo();
 }
 

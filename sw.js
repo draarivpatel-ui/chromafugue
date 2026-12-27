@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v6-static';
+const CACHE_NAME = 'chromafugue-v7-static';
 
 const PRECACHE_URLS = [
   './',
@@ -15,6 +15,7 @@ const PRECACHE_URLS = [
   'src/engine/harmony.js',
   'src/engine/presets.js',
   'src/engine/export.js',
+  'src/engine/share.js',
 ];
 
 self.addEventListener('install', (event) => {

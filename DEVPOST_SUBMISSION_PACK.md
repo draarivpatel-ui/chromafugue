@@ -28,8 +28,10 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **382 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, and WCAG 2.5.8 target size compliance.
+- **445 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, and shareable link hash round-trip.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
+- **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
+- **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
 
 ## Measured Telemetry Across All 6 Presets
 
@@ -107,7 +109,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-382 tests passing (0 failures)
+445 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -128,11 +130,13 @@ Coverage areas:
 - Rule of thirds (weight distribution, center vs thirds balance)
 - MIDI binary format (MThd/MTrk headers, VLQ encoding, track length, determinism)
 - SVG export (valid markup, deterministic output, exact Voronoi polygons via half-plane clipping)
-- Composition JSON (structure, deterministic hash)
+- Gallery poster SVG (1200x1600 structure, XML escaping, metadata accuracy, exact polygon geometry, zero external URLs, deterministic output)
+- Composition JSON (structure, deterministic hash, XSS-safe serialization)
+- Shareable link hash (encode/decode round-trip for all 4 engines and all 6 presets, out-of-range clamping, malformed-hash resilience, unknown-key tolerance, invalid enum rejection)
 - All 6 presets (generation, sonification, telemetry, fingerprint reproducibility)
 - Regression guards (Voronoi polygon export, Kyoto lushness, Coral entropy, Celestial coverage, Lloyd balance, click-free audio)
 - Full pipeline determinism (same seed = same fingerprint = same MIDI bytes)
-- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v6 parity)
+- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v7 parity)
 ```
 
 ## Static Checks
@@ -148,7 +152,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v6-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v7-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
@@ -156,7 +160,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (382 tests)
+# Run tests (445 tests)
 npm test
 
 # Run static checks
@@ -175,7 +179,7 @@ Or simply open `index.html` in any modern browser. No installation required.
 chromafugue-innovart/
   index.html                  Studio UI
   styles.css                  Dark/light gallery theme
-  sw.js                       Service worker (offline support)
+  sw.js                       Service worker (offline support, v7 cache)
   manifest.webmanifest        PWA manifest
   .nojekyll                   0-byte (for GitHub Pages)
   LICENSE                     MIT
@@ -190,7 +194,8 @@ chromafugue-innovart/
       sonifier.js             Optical-to-harmonic synthesizer (fugal + parallel modes)
       harmony.js              Aesthetics telemetry
       presets.js              6 curated presets
-      export.js               PNG/SVG/MIDI/JSON exporters
+      export.js               PNG/SVG/MIDI/JSON/Gallery Poster exporters
+      share.js                #fugue= hash encode/decode for shareable links
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
@@ -199,6 +204,7 @@ chromafugue-innovart/
     presets-export.test.mjs   88 tests
     regression.test.mjs       23 tests
     v41.test.mjs               8 tests
+    v5.test.mjs               63 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server

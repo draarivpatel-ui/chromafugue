@@ -65,13 +65,15 @@ The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semit
 - **SVG**: vector export for Voronoi, L-System, and Epicycles engines
 - **MIDI**: standard Type-0 binary `.mid` file built purely in JS
 - **JSON**: deterministic composition with params, note events, telemetry, and hash
+- **Gallery Poster**: 1200x1600 framed exhibition poster SVG with exact Voronoi vector geometry and a typographic colophon strip (palette, engine, polygon count, scale, root, tempo, fugal mode, answer interval, seed, fingerprint). Fully self-contained vector, XML-escaped text, zero external fonts.
+- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal.
 
 ## Architecture
 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v6-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v7-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -82,8 +84,9 @@ src/
     sonifier.js         Feature extraction, scale quantization, fugal/parallel score composition
     harmony.js          Entropy, harmony, symmetry, rule-of-thirds telemetry
     presets.js          6 curated art-music presets
-    export.js           MIDI binary, SVG vector, composition JSON, PNG upscale
-tests/                  382 deterministic Node unit tests
+    export.js           MIDI binary, SVG vector, gallery poster, composition JSON, PNG upscale
+    share.js            #fugue= hash encode/decode for zero-backend shareable links
+tests/                  445 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -108,7 +111,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 382 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 445 unit tests.
 
 ## Browser Support
 

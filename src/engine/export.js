@@ -367,6 +367,160 @@ function clamp(v, min, max) {
 }
 
 // ---------------------------------------------------------------------------
+// Gallery Poster SVG Export (1200x1600 framed poster)
+// ---------------------------------------------------------------------------
+
+/**
+ * Escape a string for safe inclusion in SVG/XML text content and attributes.
+ * Escapes &, <, >, ", and ' to prevent XSS and ensure valid XML.
+ *
+ * @param {string} str
+ * @returns {string}
+ */
+export function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * Build an exhibition-grade 1200x1600 framed gallery poster SVG.
+ * The top 1200x1200 area frames the exact Sutherland-Hodgman Voronoi
+ * artwork (scaled to fit with a matte border). The bottom 1200x400
+ * colophon strip lists palette, engine, polygon count, scale, root,
+ * tempo, fugal mode, answer interval, seed, and fingerprint.
+ * 100% self-contained vector: no external fonts, no raster images.
+ * All text is XML-escaped.
+ *
+ * @param {{ seeds: Array<{x,y}>, width: number, height: number }} vor
+ * @param {Array<[number,number,number]>} cellColors - RGB per cell
+ * @param {object} colophon
+ * @param {string} colophon.paletteName
+ * @param {string} colophon.engineName
+ * @param {number} colophon.polygonCount
+ * @param {string} colophon.scaleName
+ * @param {number} colophon.rootMidi
+ * @param {number} colophon.tempo
+ * @param {boolean} colophon.fugalMode
+ * @param {string} colophon.answerInterval
+ * @param {number} colophon.seed
+ * @param {string} colophon.fingerprint
+ * @returns {string} SVG markup (1200x1600)
+ */
+export function galleryPosterSvg(vor, cellColors, colophon) {
+  const POSTER_W = 1200;
+  const POSTER_H = 1600;
+  const ART_SIZE = 1200;
+  const FRAME = 40;          // outer frame thickness
+  const MATTE = 24;          // matte border between frame and art
+  const COLOPHON_H = POSTER_H - ART_SIZE; // 400
+
+  const frameColor = '#1a1622';
+  const matteColor = '#2d2540';
+  const colophonBg = '#12101a';
+  const textPrimary = '#f0ecf7';
+  const textDim = '#b0a8c4';
+  const goldAccent = '#e8b04b';
+
+  const parts = [];
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${POSTER_W}" height="${POSTER_H}" viewBox="0 0 ${POSTER_W} ${POSTER_H}">`);
+
+  // --- Background ---
+  parts.push(`<rect width="${POSTER_W}" height="${POSTER_H}" fill="${colophonBg}"/>`);
+
+  // --- Artwork area (top 1200x1200) ---
+  // Outer frame
+  parts.push(`<rect x="0" y="0" width="${ART_SIZE}" height="${ART_SIZE}" fill="${frameColor}"/>`);
+  // Matte
+  parts.push(`<rect x="${FRAME}" y="${FRAME}" width="${ART_SIZE - 2 * FRAME}" height="${ART_SIZE - 2 * FRAME}" fill="${matteColor}"/>`);
+
+  // Inner art region
+  const artX = FRAME + MATTE;
+  const artY = FRAME + MATTE;
+  const artW = ART_SIZE - 2 * (FRAME + MATTE);
+  const artH = artW; // square
+
+  // Scale Voronoi cells from source dimensions to the art region
+  const srcW = vor.width;
+  const srcH = vor.height;
+  const scaleX = artW / srcW;
+  const scaleY = artH / srcH;
+
+  // Clip path to keep polygons inside the art region
+  parts.push(`<defs><clipPath id="art-clip"><rect x="${artX}" y="${artY}" width="${artW}" height="${artH}"/></clipPath></defs>`);
+  parts.push(`<g clip-path="url(#art-clip)">`);
+  // Art background
+  parts.push(`<rect x="${artX}" y="${artY}" width="${artW}" height="${artH}" fill="#1a1622"/>`);
+
+  for (let i = 0; i < vor.seeds.length; i++) {
+    const c = cellColors[i] || [100, 100, 100];
+    const hex = rgbToHex(c[0], c[1], c[2]);
+    const polygon = voronoiCellPolygon(vor.seeds, i, srcW, srcH);
+    if (polygon.length < 3) continue;
+    const points = polygon
+      .map((p) => `${(artX + p.x * scaleX).toFixed(2)},${(artY + p.y * scaleY).toFixed(2)}`)
+      .join(' ');
+    parts.push(`<polygon points="${points}" fill="${hex}" stroke="#1a1622" stroke-width="3" stroke-linejoin="round"/>`);
+  }
+  parts.push('</g>');
+
+  // Inner frame line around art
+  parts.push(`<rect x="${artX}" y="${artY}" width="${artW}" height="${artH}" fill="none" stroke="${goldAccent}" stroke-width="2"/>`);
+
+  // --- Colophon strip (bottom 400px) ---
+  const colY = ART_SIZE;
+  parts.push(`<rect x="0" y="${colY}" width="${POSTER_W}" height="${COLOPHON_H}" fill="${colophonBg}"/>`);
+  // Gold divider line
+  parts.push(`<line x1="${FRAME}" y1="${colY}" x2="${POSTER_W - FRAME}" y2="${colY}" stroke="${goldAccent}" stroke-width="2"/>`);
+
+  const cx = POSTER_W / 2;
+  const leftX = FRAME + 20;
+  let ty = colY + 50;
+
+  // Title
+  parts.push(`<text x="${cx}" y="${ty}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="bold" fill="${goldAccent}" letter-spacing="4">ChromaFugue</text>`);
+  ty += 20;
+  parts.push(`<text x="${cx}" y="${ty}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="16" fill="${textDim}" letter-spacing="6">GALLERY POSTER</text>`);
+  ty += 50;
+
+  // Colophon entries (two columns)
+  const colW = (POSTER_W - 2 * leftX) / 2;
+  const lineH = 34;
+  const entries = [
+    ['Palette', colophon.paletteName],
+    ['Engine', colophon.engineName],
+    ['Polygons', String(colophon.polygonCount)],
+    ['Scale', colophon.scaleName],
+    ['Root', `MIDI ${colophon.rootMidi}`],
+    ['Tempo', `${colophon.tempo} BPM`],
+    ['Mode', colophon.fugalMode ? 'Fugue' : 'Parallel'],
+    ['Answer', colophon.answerInterval],
+    ['Seed', String(colophon.seed)],
+    ['Fingerprint', colophon.fingerprint],
+  ];
+
+  for (let i = 0; i < entries.length; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const ex = leftX + col * colW;
+    const ey = ty + row * lineH;
+    const [label, value] = entries[i];
+    parts.push(`<text x="${ex}" y="${ey}" font-family="'SFMono-Regular', Consolas, monospace" font-size="15" fill="${textDim}">${escapeXml(label)}</text>`);
+    parts.push(`<text x="${ex + 130}" y="${ey}" font-family="'SFMono-Regular', Consolas, monospace" font-size="15" font-weight="bold" fill="${textPrimary}">${escapeXml(value)}</text>`);
+  }
+
+  // Footer line
+  const footerY = POSTER_H - 24;
+  parts.push(`<text x="${cx}" y="${footerY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" fill="${textDim}" letter-spacing="2">InnovArt 2027 | Generative Art Sonifier | Zero Backend</text>`);
+
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+
+// ---------------------------------------------------------------------------
 // Composition JSON Export
 // ---------------------------------------------------------------------------
 
