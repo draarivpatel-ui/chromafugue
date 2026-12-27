@@ -28,7 +28,7 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **374 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, and regression guards.
+- **382 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, and WCAG 2.5.8 target size compliance.
 - **PWA**: Installable as a progressive web app with manifest and service worker.
 
 ## Measured Telemetry Across All 6 Presets
@@ -107,7 +107,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-374 tests passing (0 failures)
+382 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -132,6 +132,7 @@ Coverage areas:
 - All 6 presets (generation, sonification, telemetry, fingerprint reproducibility)
 - Regression guards (Voronoi polygon export, Kyoto lushness, Coral entropy, Celestial coverage, Lloyd balance, click-free audio)
 - Full pipeline determinism (same seed = same fingerprint = same MIDI bytes)
+- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v6 parity)
 ```
 
 ## Static Checks
@@ -147,7 +148,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v5-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v6-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
@@ -155,7 +156,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (374 tests)
+# Run tests (382 tests)
 npm test
 
 # Run static checks
@@ -197,6 +198,7 @@ chromafugue-innovart/
     harmony.test.mjs          39 tests
     presets-export.test.mjs   88 tests
     regression.test.mjs       23 tests
+    v41.test.mjs               8 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server

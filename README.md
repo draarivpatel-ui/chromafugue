@@ -71,7 +71,7 @@ The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semit
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v5-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v6-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -83,7 +83,7 @@ src/
     harmony.js          Entropy, harmony, symmetry, rule-of-thirds telemetry
     presets.js          6 curated art-music presets
     export.js           MIDI binary, SVG vector, composition JSON, PNG upscale
-tests/                  374 deterministic Node unit tests
+tests/                  382 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -108,7 +108,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 374 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 382 unit tests.
 
 ## Browser Support
 

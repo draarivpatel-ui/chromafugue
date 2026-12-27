@@ -139,11 +139,12 @@ function init() {
   cacheDom();
   buildPresetButtons();
   buildEngineButtons();
-  buildParamSliders();
   bindEvents();
   initTheme();
   registerServiceWorker();
-  // Load first preset immediately for vivid initial artwork
+  // Load first preset immediately for vivid initial artwork.
+  // loadPreset calls buildParamSliders and generate, so no separate
+  // buildParamSliders call is needed here (avoids a redundant DOM rebuild).
   loadPreset('cathedral-fugue');
 }
 
