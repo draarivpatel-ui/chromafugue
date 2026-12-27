@@ -13,6 +13,10 @@
   --accent-strong: #b79df0;
   --accent-contrast: #12101a;
   --gold: #e8b04b;
+  --voice-bell-label: #e06c75;
+  --voice-melody-label: #e8b04b;
+  --voice-pad-label: #5b8ec4;
+  --voice-bass-label: #9b7ede;
   --border: #7e6ca8;
   --border-strong: #8a78b8;
   --danger: #e06c75;
@@ -36,6 +40,10 @@
   --accent-strong: #5538b8;
   --accent-contrast: #ffffff;
   --gold: #7a5a05;
+  --voice-bell-label: #a62d38;
+  --voice-melody-label: #7a5a05;
+  --voice-pad-label: #24558a;
+  --voice-bass-label: #56389e;
   --border: #7e7498;
   --border-strong: #726888;
   --shadow: 0 4px 24px rgba(80, 60, 120, 0.12);

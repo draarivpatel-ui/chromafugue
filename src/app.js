@@ -631,7 +631,8 @@ function renderScoreStrip() {
     }));
     const laneLabel = svgEl('text', {
       x: model.leftPad - 4, y: lane.y + lane.height / 2 + 3, 'text-anchor': 'end',
-      'font-family': 'var(--font-mono)', 'font-size': 8, 'font-weight': 'bold', fill: lane.color,
+      'font-family': 'var(--font-mono)', 'font-size': 8, 'font-weight': 'bold',
+      fill: `var(--voice-${lane.id}-label, ${lane.color})`,
     });
     laneLabel.textContent = lane.label;
     svg.appendChild(laneLabel);
@@ -1112,6 +1113,7 @@ function exportScoreSvg() {
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   const svg = scoreStripSvgString(model, {
     activeBeat,
+    theme: isLight ? 'light' : 'dark',
     background: isLight ? '#f5f2fa' : '#12101a',
     textColor: isLight ? '#1a1422' : '#f0ecf7',
     dimColor: isLight ? '#4a4058' : '#b0a8c4',

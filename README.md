@@ -100,7 +100,7 @@ src/
     export.js           MIDI binary, SVG vector, gallery poster, composition JSON, PNG upscale
     share.js            #fugue= hash encode/decode for zero-backend shareable links
     scorestrip.js       Interactive 4-voice counterpoint score strip model + SVG serializer
-tests/                  525 deterministic Node unit tests
+tests/                  527 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -125,7 +125,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 525 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 527 unit tests.
 
 ## Browser Support
 

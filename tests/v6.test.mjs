@@ -595,3 +595,55 @@ test('v6: app.js has updateScoreStripPlayhead function', () => {
   const app = readProjectFile('src/app.js');
   assert.ok(app.includes('updateScoreStripPlayhead'), 'app.js must have updateScoreStripPlayhead');
 });
+
+function relLuminance(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const chan = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+}
+
+function contrastRatio(fg, bg) {
+  const l1 = relLuminance(fg);
+  const l2 = relLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+test('v6: voice lane label colors meet WCAG AA >= 4.5:1 in dark and light themes', () => {
+  for (const v of STRIP_VOICES) {
+    assert.ok(contrastRatio(v.color, '#12101a') >= 4.5, `${v.id} dark label must be >= 4.5:1`);
+    assert.ok(contrastRatio(v.lightLabelColor, '#f5f2fa') >= 4.5, `${v.id} light label on #f5f2fa must be >= 4.5:1`);
+    assert.ok(contrastRatio(v.lightLabelColor, '#ffffff') >= 4.5, `${v.id} light label on #ffffff must be >= 4.5:1`);
+  }
+});
+
+test('v6: scoreStripSvgString uses light-safe voice labels and active accent in light theme', () => {
+  const model = buildScoreStripModel({
+    notes: [
+      { voice: 'bell', midi: 76, startBeat: 0, durationBeats: 1, velocity: 90 },
+      { voice: 'melody', midi: 69, startBeat: 1, durationBeats: 1, velocity: 90 },
+      { voice: 'pad', midi: 60, startBeat: 0, durationBeats: 2, velocity: 70 },
+      { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 2, velocity: 80 },
+    ],
+    features: [{ luminance: 0.4, contrast: 0.3, symmetry: 0.8, hue: 120, saturation: 0.5 }],
+    totalBeats: 4,
+    scaleName: 'Dorian',
+    rootPitchName: 'D',
+    tempo: 96,
+    fugal: true,
+  });
+  const svg = scoreStripSvgString(model, {
+    activeBeat: 0,
+    theme: 'light',
+    background: '#f5f2fa',
+    textColor: '#1a1422',
+    dimColor: '#4a4058',
+    gridColor: '#7e7498',
+  });
+  for (const v of STRIP_VOICES) {
+    assert.ok(svg.includes(`fill="${v.lightLabelColor}">${v.label}</text>`), `${v.label} must use lightLabelColor`);
+  }
+  assert.ok(svg.includes('fill="#7a5a05">1</text>'), 'active beat label must use light-safe gold');
+});

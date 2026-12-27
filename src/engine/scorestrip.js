@@ -32,10 +32,10 @@ export const STRIP = {
 
 /** Voice lane order (top to bottom) and display metadata. */
 export const STRIP_VOICES = [
-  { id: 'bell',   label: 'Bell',   color: '#e06c75', darkText: '#ffffff', lightText: '#ffffff' },
-  { id: 'melody', label: 'Melody', color: '#e8b04b', darkText: '#1a1622', lightText: '#1a1622' },
-  { id: 'pad',    label: 'Pad',    color: '#5b8ec4', darkText: '#ffffff', lightText: '#ffffff' },
-  { id: 'bass',   label: 'Bass',   color: '#9b7ede', darkText: '#ffffff', lightText: '#ffffff' },
+  { id: 'bell',   label: 'Bell',   color: '#e06c75', lightLabelColor: '#a62d38', darkText: '#ffffff', lightText: '#ffffff' },
+  { id: 'melody', label: 'Melody', color: '#e8b04b', lightLabelColor: '#7a5a05', darkText: '#1a1622', lightText: '#1a1622' },
+  { id: 'pad',    label: 'Pad',    color: '#5b8ec4', lightLabelColor: '#24558a', darkText: '#ffffff', lightText: '#ffffff' },
+  { id: 'bass',   label: 'Bass',   color: '#9b7ede', lightLabelColor: '#56389e', darkText: '#ffffff', lightText: '#ffffff' },
 ];
 
 /** MIDI note names for pitch readout. */
@@ -299,7 +299,10 @@ export function scoreStripSvgString(model, options = {}) {
     textColor = '#f0ecf7',
     dimColor = '#b0a8c4',
     gridColor = '#7e6ca8',
+    theme,
   } = options;
+  const isLight = theme ? theme === 'light' : isLightHex(background);
+  const activeAccent = isLight ? '#7a5a05' : '#e8b04b';
 
   const esc = escapeScoreXml;
   const parts = [];
@@ -335,19 +338,20 @@ export function scoreStripSvgString(model, options = {}) {
     }
     if (isActive) {
       parts.push(`<rect x="${col.x}" y="${model.gridTop - 2}" width="${col.w}" height="${model.gridH + 4}" fill="${textColor}" opacity="0.08"/>`);
-      parts.push(`<line x1="${col.x}" y1="${model.gridTop - 2}" x2="${col.x}" y2="${model.gridTop + model.gridH + 2}" stroke="#e8b04b" stroke-width="1.5"/>`);
-      parts.push(`<line x1="${col.x + col.w}" y1="${model.gridTop - 2}" x2="${col.x + col.w}" y2="${model.gridTop + model.gridH + 2}" stroke="#e8b04b" stroke-width="1.5"/>`);
+      parts.push(`<line x1="${col.x}" y1="${model.gridTop - 2}" x2="${col.x}" y2="${model.gridTop + model.gridH + 2}" stroke="${activeAccent}" stroke-width="1.5"/>`);
+      parts.push(`<line x1="${col.x + col.w}" y1="${model.gridTop - 2}" x2="${col.x + col.w}" y2="${model.gridTop + model.gridH + 2}" stroke="${activeAccent}" stroke-width="1.5"/>`);
     }
     // Beat number label
     if (col.isBarLine || model.totalBeats <= 16) {
-      parts.push(`<text x="${col.x + col.w / 2}" y="${model.beatLabelY + 10}" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="8" fill="${isActive ? '#e8b04b' : dimColor}">${esc(col.label)}</text>`);
+      parts.push(`<text x="${col.x + col.w / 2}" y="${model.beatLabelY + 10}" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="8" fill="${isActive ? activeAccent : dimColor}">${esc(col.label)}</text>`);
     }
   }
 
   // Lane backgrounds and labels
   for (const lane of model.lanes) {
+    const labelFill = isLight ? (lane.lightLabelColor || textColor) : lane.color;
     parts.push(`<rect x="${model.leftPad}" y="${lane.y}" width="${model.gridW}" height="${lane.height}" fill="${lane.color}" opacity="0.06" rx="2"/>`);
-    parts.push(`<text x="${model.leftPad - 4}" y="${lane.y + lane.height / 2 + 3}" text-anchor="end" font-family="'SFMono-Regular', Consolas, monospace" font-size="8" font-weight="bold" fill="${lane.color}">${esc(lane.label)}</text>`);
+    parts.push(`<text x="${model.leftPad - 4}" y="${lane.y + lane.height / 2 + 3}" text-anchor="end" font-family="'SFMono-Regular', Consolas, monospace" font-size="8" font-weight="bold" fill="${labelFill}">${esc(lane.label)}</text>`);
   }
 
   // Note rectangles
@@ -360,7 +364,7 @@ export function scoreStripSvgString(model, options = {}) {
     const col = model.beatColumns[activeBeat];
     if (col) {
       const cx = col.x + col.w / 2;
-      parts.push(`<line x1="${cx}" y1="${model.gridTop - 4}" x2="${cx}" y2="${model.gridTop + model.gridH + 4}" stroke="#e8b04b" stroke-width="2" opacity="0.9"/>`);
+      parts.push(`<line x1="${cx}" y1="${model.gridTop - 4}" x2="${cx}" y2="${model.gridTop + model.gridH + 4}" stroke="${activeAccent}" stroke-width="2" opacity="0.9"/>`);
     }
   }
 
@@ -378,3 +382,13 @@ export function scoreStripSvgString(model, options = {}) {
 function round1(v) { return Math.round(v * 10) / 10; }
 function round2(v) { return Math.round(v * 100) / 100; }
 function round3(v) { return Math.round(v * 1000) / 1000; }
+
+function isLightHex(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5;
+}
