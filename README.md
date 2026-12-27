@@ -10,6 +10,8 @@ Repo: https://github.com/draarivpatel-ui/chromafugue
 
 Demo video: https://youtu.be/iLLq2extB-I
 
+Devpost: https://innovart2027.devpost.com/
+
 ## Features
 
 ### Four Mathematical Generative Art Engines
@@ -122,7 +124,7 @@ src/
     tonnetz.js          Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
 tests/                  790 deterministic Node unit tests
 scripts/
-  check.mjs             Static analysis: syntax, URLs, determinism, dashes
+  check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
   measure.mjs           Telemetry measurement for all 6 presets
 ```
@@ -130,7 +132,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests
+# Run tests (790 tests)
 npm test
 
 # Run static checks
@@ -141,6 +143,8 @@ npm run serve
 # Open http://localhost:8080
 ```
 
+`npm test` runs 790 unit tests and `npm run check` runs 175 static checks (0 errors, 0 warnings).
+
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
@@ -150,6 +154,10 @@ All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters
 ## Browser Support
 
 Requires ES modules, Canvas 2D, and Web Audio API. Works in all modern browsers. Service worker enables offline use after first visit.
+
+## AI Disclosure
+
+This project was developed with AI assistance (AI coding assistants). All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The full disclosure lives in DEVPOST_SUBMISSION_PACK.md.
 
 ## License
 

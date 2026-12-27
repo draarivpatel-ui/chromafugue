@@ -3,7 +3,7 @@
  * ChromaFugue static checks.
  * Validates: syntax, zero external runtime URLs, zero Math.random(),
  * zero absolute filesystem paths, zero em/en dashes in docs/UI, 0-byte .nojekyll,
- * MIT LICENSE, ES module named-import verification.
+ * MIT LICENSE, ES module named-import verification, docs parity.
  */
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -366,6 +366,124 @@ if (existsSync(swPath)) {
   } else {
     fail('sw.js missing chromafugue-v10 cache prefix');
   }
+}
+
+// ---------------------------------------------------------------------------
+// 12. Docs parity: DEVPOST_SUBMISSION_PACK.md and README.md vs repo reality
+// ---------------------------------------------------------------------------
+console.log('\n12. Docs parity (SW cache name, test counts, file inventory):');
+
+// Results are buffered so the stated static-check count can be verified
+// against the exact final total. This section must stay the last section.
+const parity = [];
+const parityCheck = (ok, msg) => parity.push({ ok, msg });
+
+const devpostContent = readFileSync(join(ROOT, 'DEVPOST_SUBMISSION_PACK.md'), 'utf-8');
+const readmeContent = readFileSync(join(ROOT, 'README.md'), 'utf-8');
+const docContents = [
+  ['DEVPOST_SUBMISSION_PACK.md', devpostContent],
+  ['README.md', readmeContent],
+];
+
+// 12a. Both docs reference the active SW cache name declared in sw.js
+const swSource = readFileSync(swPath, 'utf-8');
+const cacheNameMatch = swSource.match(/CACHE_NAME = '([^']+)'/);
+const activeCacheName = cacheNameMatch ? cacheNameMatch[1] : '';
+parityCheck(
+  activeCacheName.length > 0,
+  `sw.js declares CACHE_NAME: ${activeCacheName || 'MISSING'}`
+);
+for (const [docName, content] of docContents) {
+  parityCheck(
+    activeCacheName.length > 0 && content.includes(activeCacheName),
+    `${docName} references active SW cache name ${activeCacheName || 'MISSING'}`
+  );
+}
+
+// 12b. No stale SW cache names in either doc
+const mentionedCaches = new Set();
+for (const [, content] of docContents) {
+  for (const m of content.matchAll(/chromafugue-v\d+-static/g)) mentionedCaches.add(m[0]);
+}
+const staleCaches = [...mentionedCaches].filter((c) => c !== activeCacheName);
+parityCheck(
+  staleCaches.length === 0,
+  staleCaches.length === 0
+    ? 'docs mention no stale SW cache names'
+    : `docs mention stale SW cache names: ${staleCaches.join(', ')}`
+);
+
+// 12c. All stated total test-count claims agree across both docs
+const totalClaims = new Set();
+for (const [, content] of docContents) {
+  for (const m of content.matchAll(/(\d+)(?= tests passing| unit tests| deterministic Node unit tests| tests\))/g)) {
+    totalClaims.add(Number(m[1]));
+  }
+}
+const claimedTotal = totalClaims.size === 1 ? [...totalClaims][0] : -1;
+parityCheck(
+  totalClaims.size === 1,
+  totalClaims.size === 1
+    ? `docs agree on total test count: ${claimedTotal}`
+    : `docs disagree on total test count: ${[...totalClaims].sort((a, b) => a - b).join(', ') || 'none found'}`
+);
+
+// 12d. Per-file test counts listed in DEVPOST sum to the claimed total
+const perFileCounts = new Map();
+for (const m of devpostContent.matchAll(/([A-Za-z0-9_.-]+\.test\.mjs)\s+(\d+) tests/g)) {
+  perFileCounts.set(m[1], Number(m[2]));
+}
+const perFileSum = [...perFileCounts.values()].reduce((a, b) => a + b, 0);
+parityCheck(
+  perFileCounts.size > 0 && perFileSum === claimedTotal,
+  `DEVPOST per-file test counts sum to ${perFileSum} across ${perFileCounts.size} files (claimed total ${claimedTotal})`
+);
+
+// 12e. Test-file inventory parity: every tests/*.test.mjs on disk is listed
+// in DEVPOST with a per-file count, and no listed file is missing from disk
+const diskTestFiles = readdirSync(join(ROOT, 'tests'))
+  .filter((f) => f.endsWith('.test.mjs'))
+  .sort();
+const listedTestFiles = [...perFileCounts.keys()].sort();
+const inventoryMatch = JSON.stringify(diskTestFiles) === JSON.stringify(listedTestFiles);
+parityCheck(
+  inventoryMatch,
+  inventoryMatch
+    ? `test file inventory matches disk: ${diskTestFiles.length} files`
+    : `test file inventory mismatch: disk [${diskTestFiles.join(', ')}] vs DEVPOST [${listedTestFiles.join(', ')}]`
+);
+
+// 12f. Engine module inventory parity: every src/engine/*.js on disk is
+// listed in DEVPOST
+const diskEngineFiles = readdirSync(join(ROOT, 'src', 'engine'))
+  .filter((f) => f.endsWith('.js'))
+  .sort();
+const unlistedEngine = diskEngineFiles.filter((f) => !devpostContent.includes(f));
+parityCheck(
+  unlistedEngine.length === 0,
+  unlistedEngine.length === 0
+    ? `all ${diskEngineFiles.length} engine modules listed in DEVPOST`
+    : `engine modules missing from DEVPOST: ${unlistedEngine.join(', ')}`
+);
+
+// 12g. Stated static-check count matches the exact final total
+const statedCheckCounts = new Set();
+for (const [, content] of docContents) {
+  for (const m of content.matchAll(/(\d+) static checks/g)) statedCheckCounts.add(Number(m[1]));
+}
+const expectedCheckTotal = checks + parity.length + 1; // +1 for this check itself
+const statedCheckTotal = statedCheckCounts.size === 1 ? [...statedCheckCounts][0] : -1;
+const checkCountMatch = statedCheckCounts.size === 1 && statedCheckTotal === expectedCheckTotal;
+parityCheck(
+  checkCountMatch,
+  checkCountMatch
+    ? `docs state the exact static check count: ${expectedCheckTotal}`
+    : `docs state static check count(s) [${[...statedCheckCounts].join(', ') || 'none'}] but the exact total is ${expectedCheckTotal}`
+);
+
+for (const r of parity) {
+  if (r.ok) pass(r.msg);
+  else fail(r.msg);
 }
 
 // ---------------------------------------------------------------------------

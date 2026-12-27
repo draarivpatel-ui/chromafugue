@@ -28,10 +28,12 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **527 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, and SW v8 scope.
-- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v8-static).
+- **790 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, and SW v10 scope.
+- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v10-static).
 - **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
 - **Interactive 4-Voice Counterpoint Score Strip**: A crisp, color-coded SVG piano-roll that renders the deterministic 4-voice score (Bass, Pad, Melody, Bell) with voice legend, scale name, note pitch/beat grid, and active-step highlight synchronized to the scanhead. Click any beat column to inspect exact note pitches plus luminance/hue/contrast/symmetry readout. One-click Export Score SVG. Built with safe createElementNS DOM APIs, works offline, degrades cleanly with prefers-reduced-motion.
+- **Interactive 4-Voice SATB Mute/Solo Mixer + Live Counterpoint Rule Audit**: Per-voice mute and solo toggles labeled Soprano, Alto, Tenor, and Bass, with a live audit readout showing consonance ratio, parallel fifth and octave counts, voice range spans, and unique pitch-class count. Mixer state shapes playback and the audit only; the canonical score and MIDI export are never altered by mute or solo.
+- **Interactive 12-Pitch-Class Circle-of-Fifths Harmonic Orbit + Interval Spectrum SVG**: A real-time Tonnetz analysis of the active fugue score rendered as a 12-pitch-class circle-of-fifths SVG. Chord polygons connect concurrent voices at each beat, an interval spectrum classifies every semitone interval, five beat-highlight filters (all at least 44x44px) isolate strong consonances, cadences, dissonant tension, and subject entries, harmonic analysis exports as JSON, and the orbit is included in the 1-page Letter and A4 print layout.
 - **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
 
 ## Measured Telemetry Across All 6 Presets
@@ -110,7 +112,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-527 tests passing (0 failures)
+790 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -137,7 +139,10 @@ Coverage areas:
 - All 6 presets (generation, sonification, telemetry, fingerprint reproducibility)
 - Regression guards (Voronoi polygon export, Kyoto lushness, Coral entropy, Celestial coverage, Lloyd balance, click-free audio)
 - Full pipeline determinism (same seed = same fingerprint = same MIDI bytes)
-- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v8 parity)
+- 4-voice mute/solo mixer (SATB voice mapping, mute/solo toggle semantics, solo-clears-mute and mute-clears-solo rules, audibility maps, audible-note filtering, state serialization round-trip, reset, input immutability)
+- Live counterpoint rule audit (consonance ratio interval classification, parallel fifth/octave detection in similar versus contrary motion, per-voice and total range spans, unique pitch-class count, deterministic single-line readout formatting)
+- Tonnetz harmonic orbit (pitch-class counts, interval spectrum classification for all 12 semitone classes, beat-by-beat chord trajectory with cadence and subject-entry detection, five filter categories with computed percentages, chord edges at beat, deterministic model building, SVG serializer with XML escaping and light/dark themes, harmonic analysis JSON structure, WCAG AA contrast in both themes)
+- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v10 parity)
 - Interactive score strip (model builder structure, 4 voice lanes in order, note rectangle validity, beat column coverage, bar line flags, determinism, empty/null score graceful handling)
 - Beat-column inspection (text readout, feature readout, out-of-range clamping, notes-by-voice listing, determinism, hit-testing at x coordinates)
 - Score strip SVG serializer (valid SVG, voice legend labels, scale/tempo info, note rectangles, XML escaping of malicious input, active-beat highlight, determinism, zero external URLs)
@@ -146,12 +151,12 @@ Coverage areas:
 - Preset hash invariance (all 6 FNV-1a fingerprints byte-identical: 16f2540d, ccec463a, e5f85061, 7a691abf, b7b4f80d, 5d595333)
 - MIDI byte-count invariance (357, 356, 431, 295, 359, 358 bytes)
 - Consonance metric invariance (59%, 76%, 85%, 92%, 79%, 97%)
-- SW v8 scope (chromafugue-v8-static cache name, no v7 reference, scorestrip.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
+- SW v10 scope (chromafugue-v10-static cache name, no v9 reference, mixer.js, audit.js, and tonnetz.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
 ```
 
 ## Static Checks
 
-`npm run check` validates:
+`npm run check` runs 175 static checks (0 errors, 0 warnings). It validates:
 - Syntax of all JS/MJS files via `node --check`
 - Zero external runtime URLs in source
 - Zero unseeded randomness (no `Math.random()`)
@@ -162,7 +167,8 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v8-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v10-static` with scoped `chromafugue-` cleanup
+- Docs parity: DEVPOST_SUBMISSION_PACK.md and README.md reference the active SW cache name, agree on the exact total test count and static check count, list per-file test counts that sum to the total, and list every test file and engine module present on disk
 
 ## How to Run
 
@@ -170,7 +176,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (527 tests)
+# Run tests (790 tests)
 npm test
 
 # Run static checks
@@ -189,7 +195,7 @@ Or simply open `index.html` in any modern browser. No installation required.
 chromafugue-innovart/
   index.html                  Studio UI
   styles.css                  Dark/light gallery theme
-  sw.js                       Service worker (offline support, v8 cache)
+  sw.js                       Service worker (offline support, v10 cache)
   manifest.webmanifest        PWA manifest
   .nojekyll                   0-byte (for GitHub Pages)
   LICENSE                     MIT
@@ -207,6 +213,9 @@ chromafugue-innovart/
       export.js               PNG/SVG/MIDI/JSON/Gallery Poster exporters
       share.js                #fugue= hash encode/decode for shareable links
       scorestrip.js           Interactive 4-voice score strip model + SVG serializer
+      mixer.js                4-voice mute/solo mixer state machine (SATB labels)
+      audit.js                Live counterpoint audit: consonance, parallel 5ths/8ves, ranges
+      tonnetz.js              Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
@@ -217,6 +226,8 @@ chromafugue-innovart/
     v41.test.mjs               8 tests
     v5.test.mjs               64 tests
     v6.test.mjs               81 tests
+    v7.test.mjs              126 tests
+    v8.test.mjs              137 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server
