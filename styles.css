@@ -539,20 +539,88 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   font-family: var(--font-mono);
 }
 
-/* Piano roll */
-.visualizer-wrap {
+/* Interactive 4-Voice Counterpoint Score Strip */
+.score-strip-wrap {
   width: 100%;
   max-width: 480px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
+  padding: 10px 10px 8px;
 }
 
-.piano-roll {
+.score-strip-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.score-strip-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.score-strip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.score-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score-legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.score-legend-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.score-strip {
   width: 100%;
   height: auto;
   display: block;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.score-strip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.score-strip-readout {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  word-break: break-word;
 }
 
 /* Telemetry */

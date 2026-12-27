@@ -2,7 +2,7 @@
  * ChromaFugue v5 tests.
  * Verifies: gallery poster SVG structure, XML escaping, metadata accuracy,
  * #fugue= hash encode/decode round-trip, out-of-range clamping,
- * malformed-hash resilience, and SW v7 cache name.
+ * malformed-hash resilience, and SW v8 cache name.
  */
 
 import { test } from 'node:test';
@@ -614,17 +614,22 @@ test('v5: extractFugueHash returns null when absent', () => {
 });
 
 // ---------------------------------------------------------------------------
-// SW v7 cache name
+// SW v8 cache name
 // ---------------------------------------------------------------------------
 
-test('v5: sw.js cache name is chromafugue-v7-static', () => {
+test('v5: sw.js cache name is chromafugue-v8-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v7-static'"), 'sw.js must use v7 cache name');
+  assert.ok(sw.includes("'chromafugue-v8-static'"), 'sw.js must use v8 cache name');
 });
 
 test('v5: sw.js precaches share.js', () => {
   const sw = readProjectFile('sw.js');
   assert.ok(sw.includes('src/engine/share.js'), 'sw.js must precache share.js');
+});
+
+test('v5: sw.js precaches scorestrip.js', () => {
+  const sw = readProjectFile('sw.js');
+  assert.ok(sw.includes('src/engine/scorestrip.js'), 'sw.js must precache scorestrip.js');
 });
 
 test('v5: index.html has export-poster button', () => {

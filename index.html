@@ -140,10 +140,15 @@
         </div>
         <span class="now-playing" id="now-playing" aria-live="polite"></span>
       </div>
-      <div class="visualizer-wrap">
-        <svg id="piano-roll" class="piano-roll" viewBox="0 0 480 120" role="img" aria-label="Piano roll visualization of the musical score">
-          <!-- populated by app.js -->
+      <div class="score-strip-wrap">
+        <div class="score-strip-header">
+          <span class="score-strip-title" id="score-strip-scale" aria-live="polite"></span>
+          <div class="score-strip-legend" id="score-strip-legend" role="group" aria-label="Voice legend"></div>
+        </div>
+        <svg id="score-strip" class="score-strip" viewBox="0 0 480 200" role="img" aria-label="Interactive 4-voice counterpoint score strip. Click a beat column to inspect its notes.">
+          <!-- populated by app.js via safe DOM APIs -->
         </svg>
+        <p class="score-strip-readout" id="score-strip-readout" aria-live="polite">Generate artwork to see the 4-voice score.</p>
       </div>
     </section>
 
@@ -200,6 +205,7 @@
         <button id="export-midi" class="btn btn-export" type="button">MIDI File</button>
         <button id="export-json" class="btn btn-export" type="button">Composition JSON</button>
         <button id="export-poster" class="btn btn-export" type="button">Gallery Poster</button>
+        <button id="export-score-svg" class="btn btn-export" type="button">Score SVG</button>
         <button id="copy-link" class="btn btn-export" type="button">Copy Link</button>
       </div>
     </aside>

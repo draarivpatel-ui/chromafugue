@@ -28,9 +28,10 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **445 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, and shareable link hash round-trip.
-- **PWA**: Installable as a progressive web app with manifest and service worker.
+- **525 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, and SW v8 scope.
+- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v8-static).
 - **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
+- **Interactive 4-Voice Counterpoint Score Strip**: A crisp, color-coded SVG piano-roll that renders the deterministic 4-voice score (Bass, Pad, Melody, Bell) with voice legend, scale name, note pitch/beat grid, and active-step highlight synchronized to the scanhead. Click any beat column to inspect exact note pitches plus luminance/hue/contrast/symmetry readout. One-click Export Score SVG. Built with safe createElementNS DOM APIs, works offline, degrades cleanly with prefers-reduced-motion.
 - **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
 
 ## Measured Telemetry Across All 6 Presets
@@ -109,7 +110,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-445 tests passing (0 failures)
+525 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -136,7 +137,16 @@ Coverage areas:
 - All 6 presets (generation, sonification, telemetry, fingerprint reproducibility)
 - Regression guards (Voronoi polygon export, Kyoto lushness, Coral entropy, Celestial coverage, Lloyd balance, click-free audio)
 - Full pipeline determinism (same seed = same fingerprint = same MIDI bytes)
-- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v7 parity)
+- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v8 parity)
+- Interactive score strip (model builder structure, 4 voice lanes in order, note rectangle validity, beat column coverage, bar line flags, determinism, empty/null score graceful handling)
+- Beat-column inspection (text readout, feature readout, out-of-range clamping, notes-by-voice listing, determinism, hit-testing at x coordinates)
+- Score strip SVG serializer (valid SVG, voice legend labels, scale/tempo info, note rectangles, XML escaping of malicious input, active-beat highlight, determinism, zero external URLs)
+- XML escaping (ampersand, angle brackets, quotes, combined malicious input, benign text passthrough)
+- MIDI pitch name conversion (middle C, A4 reference, sharps, low bass, high bell)
+- Preset hash invariance (all 6 FNV-1a fingerprints byte-identical: 16f2540d, ccec463a, e5f85061, 7a691abf, b7b4f80d, 5d595333)
+- MIDI byte-count invariance (357, 356, 431, 295, 359, 358 bytes)
+- Consonance metric invariance (59%, 76%, 85%, 92%, 79%, 97%)
+- SW v8 scope (chromafugue-v8-static cache name, no v7 reference, scorestrip.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
 ```
 
 ## Static Checks
@@ -152,7 +162,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v7-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v8-static` with scoped `chromafugue-` cleanup
 
 ## How to Run
 
@@ -160,7 +170,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (445 tests)
+# Run tests (525 tests)
 npm test
 
 # Run static checks
@@ -179,7 +189,7 @@ Or simply open `index.html` in any modern browser. No installation required.
 chromafugue-innovart/
   index.html                  Studio UI
   styles.css                  Dark/light gallery theme
-  sw.js                       Service worker (offline support, v7 cache)
+  sw.js                       Service worker (offline support, v8 cache)
   manifest.webmanifest        PWA manifest
   .nojekyll                   0-byte (for GitHub Pages)
   LICENSE                     MIT
@@ -196,6 +206,7 @@ chromafugue-innovart/
       presets.js              6 curated presets
       export.js               PNG/SVG/MIDI/JSON/Gallery Poster exporters
       share.js                #fugue= hash encode/decode for shareable links
+      scorestrip.js           Interactive 4-voice score strip model + SVG serializer
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
@@ -204,7 +215,8 @@ chromafugue-innovart/
     presets-export.test.mjs   88 tests
     regression.test.mjs       23 tests
     v41.test.mjs               8 tests
-    v5.test.mjs               63 tests
+    v5.test.mjs               64 tests
+    v6.test.mjs               79 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server

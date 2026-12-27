@@ -59,6 +59,18 @@ The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semit
 5. **Aurora Labyrinth Nocturne** (Reaction-Diffusion + Dorian)
 6. **Bauhaus Geometric Canon** (Voronoi + Pentatonic Major)
 
+### Interactive 4-Voice Counterpoint Score Strip
+
+A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice polyphonic score (Bass, Pad, Melody, Bell) generated from the active canvas artwork. Judges immediately see HOW luminance, hue, contrast, and symmetry map into real 4-voice counterpoint:
+
+- **Voice legend**: color-coded Bass, Pad, Melody, Bell labels
+- **Scale name + mode**: live readout of scale, root pitch, tempo, fugal/parallel mode, note count
+- **Note pitch/beat grid**: bar lines every 4 beats, per-beat columns, pitch position within each voice lane
+- **Active-step highlight**: gold playhead synchronized to the scanhead during playback
+- **Click-to-inspect**: clicking any beat column shows exact note pitches plus luminance/hue/contrast/symmetry readout in pure `textContent`, and auditions that beat's notes
+- **Export Score SVG**: one-click download of the score strip as a standalone, XML-escaped SVG file
+- Built with safe `createElementNS` DOM APIs (zero raw `innerHTML`), works fully offline, degrades cleanly with `prefers-reduced-motion`
+
 ### Exports
 
 - **PNG**: high-resolution (2x upscaled) artwork image
@@ -66,6 +78,7 @@ The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semit
 - **MIDI**: standard Type-0 binary `.mid` file built purely in JS
 - **JSON**: deterministic composition with params, note events, telemetry, and hash
 - **Gallery Poster**: 1200x1600 framed exhibition poster SVG with exact Voronoi vector geometry and a typographic colophon strip (palette, engine, polygon count, scale, root, tempo, fugal mode, answer interval, seed, fingerprint). Fully self-contained vector, XML-escaped text, zero external fonts.
+- **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
 - **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal.
 
 ## Architecture
@@ -73,7 +86,7 @@ The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semit
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v7-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v8-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -86,7 +99,8 @@ src/
     presets.js          6 curated art-music presets
     export.js           MIDI binary, SVG vector, gallery poster, composition JSON, PNG upscale
     share.js            #fugue= hash encode/decode for zero-backend shareable links
-tests/                  445 deterministic Node unit tests
+    scorestrip.js       Interactive 4-voice counterpoint score strip model + SVG serializer
+tests/                  525 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes
   serve.mjs             Zero-dependency dev server
@@ -111,7 +125,7 @@ No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 445 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 525 unit tests.
 
 ## Browser Support
 

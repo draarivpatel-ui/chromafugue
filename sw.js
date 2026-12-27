@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v7-static';
+const CACHE_NAME = 'chromafugue-v8-static';
 
 const PRECACHE_URLS = [
   './',
@@ -16,6 +16,7 @@ const PRECACHE_URLS = [
   'src/engine/presets.js',
   'src/engine/export.js',
   'src/engine/share.js',
+  'src/engine/scorestrip.js',
 ];
 
 self.addEventListener('install', (event) => {

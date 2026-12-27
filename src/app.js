@@ -21,6 +21,12 @@ import {
 } from './engine/export.js';
 import { encodeFugueHash, decodeFugueHash, extractFugueHash } from './engine/share.js';
 import { createRng } from './engine/prng.js';
+import {
+  buildScoreStripModel,
+  inspectBeatColumn,
+  beatIndexAtX,
+  scoreStripSvgString,
+} from './engine/scorestrip.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -44,6 +50,8 @@ const state = {
   artwork: null, // { pixels, width, height, meta }
   features: null,
   score: null,
+  scoreStripModel: null,
+  selectedBeat: -1,
   telemetry: null,
   activePresetId: null,
   // Playback
@@ -76,11 +84,12 @@ function cacheDom() {
     'fugal-toggle', 'fugal-mode-label',
     'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
     'volume-slider', 'now-playing', 'piano-roll',
+    'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
     'tel-notes', 'tel-fingerprint',
     'export-png', 'export-svg', 'export-midi', 'export-json',
-    'export-poster', 'copy-link',
+    'export-poster', 'export-score-svg', 'copy-link',
     'demo-dock', 'demo-step', 'demo-title', 'demo-body', 'demo-prev', 'demo-next',
     'demo-close', 'demo-dots', 'demo-launch',
   ];
@@ -481,7 +490,7 @@ function generate() {
   );
 
   updateTelemetryUI();
-  renderPianoRoll();
+  renderScoreStrip();
   dom['play-btn'].disabled = false;
   updateNowPlayingIdle();
 }
@@ -515,67 +524,223 @@ function updateTelemetryUI() {
 }
 
 // ---------------------------------------------------------------------------
-// Piano roll visualization
+// Interactive 4-Voice Counterpoint Score Strip
 // ---------------------------------------------------------------------------
 
-const VOICE_COLORS = {
-  bass: '#9b7ede',
-  pad: '#5b8ec4',
-  melody: '#e8b04b',
-  bell: '#e06c75',
-};
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function renderPianoRoll() {
-  const svg = dom['piano-roll'];
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, String(v));
+  }
+  return el;
+}
+
+function renderScoreStrip() {
+  const svg = dom['score-strip'];
+  const legendEl = dom['score-strip-legend'];
+  const scaleEl = dom['score-strip-scale'];
+  const readoutEl = dom['score-strip-readout'];
   const score = state.score;
+  const features = state.features;
+
+  // Clear previous content using safe DOM APIs
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  while (legendEl.firstChild) legendEl.removeChild(legendEl.firstChild);
+
   if (!score || score.notes.length === 0) {
-    svg.innerHTML = '';
+    state.scoreStripModel = null;
+    scaleEl.textContent = '';
+    readoutEl.textContent = 'Generate artwork to see the 4-voice score.';
     return;
   }
 
-  const W = 480;
-  const H = 120;
-  const totalBeats = Math.max(...score.notes.map((n) => n.startBeat + n.durationBeats), 1);
-  const minMidi = Math.min(...score.notes.map((n) => n.midi));
-  const maxMidi = Math.max(...score.notes.map((n) => n.midi));
-  const midiRange = Math.max(maxMidi - minMidi, 1);
+  const model = buildScoreStripModel(score, features, { width: 480 });
+  state.scoreStripModel = model;
+  state.selectedBeat = -1;
 
-  const parts = [];
+  // Scale / mode info line
+  const modeLabel = model.fugal ? 'Fugue' : 'Parallel';
+  scaleEl.textContent = `${model.scaleName} on ${model.rootPitchName} | ${model.tempo} BPM | ${modeLabel} | ${model.noteCount} notes`;
+
+  // Voice legend (HTML, safe textContent)
+  for (const lane of model.lanes) {
+    const item = document.createElement('span');
+    item.className = 'score-legend-item';
+    const swatch = document.createElement('span');
+    swatch.className = 'score-legend-swatch';
+    swatch.style.backgroundColor = lane.color;
+    swatch.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'score-legend-label';
+    label.textContent = lane.label;
+    item.appendChild(swatch);
+    item.appendChild(label);
+    legendEl.appendChild(item);
+  }
+
+  // Build SVG via safe createElementNS
+  const W = model.width;
+  const H = model.height;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', String(W));
+  svg.setAttribute('height', String(H));
+
   // Background
-  parts.push(`<rect width="${W}" height="${H}" fill="var(--bg)"/>`);
+  svg.appendChild(svgEl('rect', { width: W, height: H, fill: 'var(--bg)', rx: 6 }));
 
-  // Beat gridlines
-  for (let b = 0; b <= totalBeats; b += 4) {
-    const x = (b / totalBeats) * W;
-    parts.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="var(--border)" stroke-width="0.5"/>`);
+  // Beat grid lines + active column highlight group
+  const gridGroup = svgEl('g', { id: 'score-strip-grid' });
+  for (const col of model.beatColumns) {
+    if (col.isBarLine) {
+      gridGroup.appendChild(svgEl('line', {
+        x1: col.x, y1: model.gridTop - 2, x2: col.x, y2: model.gridTop + model.gridH + 2,
+        stroke: 'var(--border)', 'stroke-width': 1, opacity: 0.8,
+      }));
+    } else {
+      gridGroup.appendChild(svgEl('line', {
+        x1: col.x, y1: model.gridTop - 2, x2: col.x, y2: model.gridTop + model.gridH + 2,
+        stroke: 'var(--border)', 'stroke-width': 0.5, opacity: 0.3,
+      }));
+    }
+    if (col.isBarLine || model.totalBeats <= 16) {
+      const label = svgEl('text', {
+        x: col.x + col.w / 2, y: model.beatLabelY + 10, 'text-anchor': 'middle',
+        'font-family': 'var(--font-mono)', 'font-size': 8, fill: 'var(--text-faint)',
+        'data-beat-label': col.beat,
+      });
+      label.textContent = col.label;
+      gridGroup.appendChild(label);
+    }
+  }
+  svg.appendChild(gridGroup);
+
+  // Active beat highlight (initially hidden)
+  const activeHighlight = svgEl('rect', {
+    id: 'score-strip-active-col', x: 0, y: model.gridTop - 2, width: 0,
+    height: model.gridH + 4, fill: 'var(--gold)', opacity: 0, rx: 2,
+  });
+  svg.appendChild(activeHighlight);
+
+  // Lane backgrounds + labels
+  for (const lane of model.lanes) {
+    svg.appendChild(svgEl('rect', {
+      x: model.leftPad, y: lane.y, width: model.gridW, height: lane.height,
+      fill: lane.color, opacity: 0.06, rx: 2,
+    }));
+    const laneLabel = svgEl('text', {
+      x: model.leftPad - 4, y: lane.y + lane.height / 2 + 3, 'text-anchor': 'end',
+      'font-family': 'var(--font-mono)', 'font-size': 8, 'font-weight': 'bold', fill: lane.color,
+    });
+    laneLabel.textContent = lane.label;
+    svg.appendChild(laneLabel);
   }
 
-  // Notes
-  for (const note of score.notes) {
-    const x = (note.startBeat / totalBeats) * W;
-    const w = Math.max(2, (note.durationBeats / totalBeats) * W);
-    const y = H - ((note.midi - minMidi) / midiRange) * (H - 8) - 4;
-    const color = VOICE_COLORS[note.voice] || '#888';
-    const opacity = 0.4 + (note.velocity / 127) * 0.6;
-    parts.push(
-      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="4" rx="1" fill="${color}" opacity="${opacity.toFixed(2)}"/>`
-    );
+  // Note rectangles
+  const notesGroup = svgEl('g', { id: 'score-strip-notes' });
+  for (const r of model.noteRects) {
+    notesGroup.appendChild(svgEl('rect', {
+      x: r.x, y: r.y, width: r.w, height: r.h, rx: 1.5,
+      fill: r.color, opacity: r.opacity,
+    }));
   }
+  svg.appendChild(notesGroup);
 
-  // Playhead
-  parts.push(`<line id="playhead" x1="0" y1="0" x2="0" y2="${H}" stroke="var(--gold)" stroke-width="1.5" opacity="0"/>`);
+  // Playhead line (initially hidden)
+  const playhead = svgEl('line', {
+    id: 'score-strip-playhead', x1: 0, y1: model.gridTop - 4, x2: 0, y2: model.gridTop + model.gridH + 4,
+    stroke: 'var(--gold)', 'stroke-width': 2, opacity: 0,
+  });
+  svg.appendChild(playhead);
 
-  svg.innerHTML = parts.join('');
+  // Default readout
+  readoutEl.textContent = 'Click any beat column to inspect its notes and visual features.';
 }
 
-function updatePlayhead(beat) {
-  const playhead = document.getElementById('playhead');
-  if (!playhead || !state.score) return;
-  const totalBeats = Math.max(...state.score.notes.map((n) => n.startBeat + n.durationBeats), 1);
-  const x = (beat / totalBeats) * 480;
-  playhead.setAttribute('x1', x);
-  playhead.setAttribute('x2', x);
-  playhead.setAttribute('opacity', '0.8');
+/**
+ * Update the score strip playhead and active-column highlight for a given beat.
+ * Called during playback animation.
+ * @param {number} beat - current beat (float)
+ */
+function updateScoreStripPlayhead(beat) {
+  const model = state.scoreStripModel;
+  if (!model) return;
+  const playhead = document.getElementById('score-strip-playhead');
+  const activeCol = document.getElementById('score-strip-active-col');
+  if (!playhead || !activeCol) return;
+
+  const totalBeats = model.totalBeats;
+  const clamped = Math.max(0, Math.min(beat, totalBeats - 0.001));
+  const beatIdx = Math.floor(clamped);
+  const col = model.beatColumns[beatIdx];
+  if (!col) return;
+
+  const x = model.leftPad + clamped * model.beatW;
+  playhead.setAttribute('x1', String(x));
+  playhead.setAttribute('x2', String(x));
+  playhead.setAttribute('opacity', '0.9');
+
+  activeCol.setAttribute('x', String(col.x));
+  activeCol.setAttribute('width', String(col.w));
+  activeCol.setAttribute('opacity', '0.12');
+}
+
+/**
+ * Handle a click on the score strip SVG: inspect the beat column at the click x.
+ * Shows exact note pitches + luminance/hue readout via pure textContent.
+ */
+function handleScoreStripClick(e) {
+  const model = state.scoreStripModel;
+  if (!model) return;
+  const svg = dom['score-strip'];
+  const rect = svg.getBoundingClientRect();
+  // Convert client x to SVG user units
+  const svgX = ((e.clientX - rect.left) / rect.width) * model.width;
+  const beatIdx = beatIndexAtX(model, svgX);
+  state.selectedBeat = beatIdx;
+
+  const inspection = inspectBeatColumn(model, beatIdx);
+  dom['score-strip-readout'].textContent = inspection.text;
+
+  // Update active column highlight to the selected beat
+  const activeCol = document.getElementById('score-strip-active-col');
+  if (activeCol) {
+    const col = model.beatColumns[beatIdx];
+    if (col) {
+      activeCol.setAttribute('x', String(col.x));
+      activeCol.setAttribute('width', String(col.w));
+      activeCol.setAttribute('opacity', '0.12');
+    }
+  }
+
+  // Audition: if audio context exists and not currently playing, play just this beat's notes
+  auditionBeat(beatIdx);
+}
+
+/**
+ * Audition a single beat: play its notes once through the Web Audio graph.
+ * No-op if audio has never been started (no AudioContext yet).
+ */
+function auditionBeat(beatIdx) {
+  if (!state.audioCtx || !state.score) return;
+  const model = state.scoreStripModel;
+  if (!model) return;
+  const col = model.beatColumns[beatIdx];
+  if (!col || col.notes.length === 0) return;
+
+  const ctx = state.audioCtx;
+  if (ctx.state === 'suspended') ctx.resume();
+  const beatDuration = 60 / state.tempo;
+  const startTime = ctx.currentTime + 0.02;
+
+  // Find full note events for this beat from the score
+  const beatNotes = state.score.notes.filter(
+    (n) => n.startBeat < beatIdx + 1 && n.startBeat + n.durationBeats > beatIdx
+  );
+  for (const note of beatNotes) {
+    playNote(ctx, state.masterGain, note, startTime, beatDuration);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +899,7 @@ function animateScanhead(startTime, totalDuration, totalBeats, beatDuration) {
       scanhead.classList.remove('radial');
       scanhead.style.left = `${progress * 100}%`;
     }
-    updatePlayhead(beat);
+    updateScoreStripPlayhead(beat);
     dom['now-playing'].textContent = `Beat ${Math.floor(beat) + 1} / ${totalBeats}`;
     state.scanheadRAF = requestAnimationFrame(tick);
   };
@@ -783,8 +948,10 @@ function stopPlayback() {
     state.masterGain.gain.linearRampToValueAtTime(state.volume, restoreTime + 0.01);
   }
 
-  const playhead = document.getElementById('playhead');
+  const playhead = document.getElementById('score-strip-playhead');
   if (playhead) playhead.setAttribute('opacity', '0');
+  const activeCol = document.getElementById('score-strip-active-col');
+  if (activeCol && state.selectedBeat < 0) activeCol.setAttribute('opacity', '0');
 }
 
 function togglePlayback() {
@@ -931,6 +1098,26 @@ function exportJson() {
   });
   const json = stringifyCompositionJson(composition);
   downloadBlob(new Blob([json], { type: 'application/json' }), `${baseFilename()}.json`);
+}
+
+/**
+ * Export the interactive 4-voice counterpoint score strip as a standalone SVG.
+ * Uses the pure scorestrip module serializer: XML-escaped, zero external refs.
+ */
+function exportScoreSvg() {
+  const model = state.scoreStripModel;
+  if (!model) return;
+  const activeBeat = state.selectedBeat >= 0 ? state.selectedBeat : -1;
+  // Read current theme colors for the exported SVG
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const svg = scoreStripSvgString(model, {
+    activeBeat,
+    background: isLight ? '#f5f2fa' : '#12101a',
+    textColor: isLight ? '#1a1422' : '#f0ecf7',
+    dimColor: isLight ? '#4a4058' : '#b0a8c4',
+    gridColor: isLight ? '#7e7498' : '#7e6ca8',
+  });
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${baseFilename()}-score.svg`);
 }
 
 /**
@@ -1261,11 +1448,13 @@ function bindEvents() {
     }
   });
   dom['art-canvas'].addEventListener('click', handleCanvasClick);
+  dom['score-strip'].addEventListener('click', handleScoreStripClick);
   dom['export-png'].addEventListener('click', exportPng);
   dom['export-svg'].addEventListener('click', exportSvg);
   dom['export-midi'].addEventListener('click', exportMidi);
   dom['export-json'].addEventListener('click', exportJson);
   dom['export-poster'].addEventListener('click', exportGalleryPoster);
+  dom['export-score-svg'].addEventListener('click', exportScoreSvg);
   dom['copy-link'].addEventListener('click', copyShareLink);
   initDemo();
 }
