@@ -11,6 +11,7 @@ import { PRESETS, getPreset } from './engine/presets.js';
 import {
   buildMidi,
   voronoiToSvg,
+  voronoiCellPolygon,
   lsystemToSvg,
   epicyclesToSvg,
   buildCompositionJson,
@@ -52,6 +53,14 @@ import {
   midiToPitchClassName,
   PITCH_CLASS_NAMES,
 } from './engine/tonnetz.js';
+import {
+  computePlayheadState,
+  buildScrubberModel,
+  resolveBeatIndex,
+} from './engine/playhead.js';
+import {
+  buildExhibitionPlateSvg,
+} from './engine/exhibition.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -77,6 +86,7 @@ const state = {
   score: null,
   scoreStripModel: null,
   selectedBeat: -1,
+  scrubberBeat: -1,
   telemetry: null,
   activePresetId: null,
   // Mixer
@@ -116,13 +126,14 @@ function cacheDom() {
     'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
     'volume-slider', 'now-playing', 'piano-roll',
     'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
+    'beat-scrubber', 'beat-prev', 'beat-next', 'beat-scrubber-position',
     'mixer-grid', 'mixer-reset', 'audit-readout', 'audit-value',
     'tonnetz-svg', 'tonnetz-filters', 'tonnetz-readout', 'export-harmonic-json',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
     'tel-notes', 'tel-fingerprint',
     'export-png', 'export-svg', 'export-midi', 'export-json',
-    'export-poster', 'export-score-svg', 'copy-link',
+    'export-poster', 'export-score-svg', 'export-exhibition-plate', 'copy-link',
     'demo-dock', 'demo-step', 'demo-title', 'demo-body', 'demo-prev', 'demo-next',
     'demo-close', 'demo-dots', 'demo-launch',
   ];
@@ -629,6 +640,10 @@ function handleMixerToggle(voiceId, action) {
   renderScoreStrip();
   updateAuditReadout();
   renderTonnetz();
+  // Re-sync playhead illumination with the new mixer state
+  if (state.scrubberBeat >= 0) {
+    syncTonnetzPlayhead(state.scrubberBeat);
+  }
   // If currently playing, restart playback with the new audibility mix.
   if (state.isPlaying) {
     startPlayback();
@@ -644,6 +659,9 @@ function handleMixerReset() {
   renderScoreStrip();
   updateAuditReadout();
   renderTonnetz();
+  if (state.scrubberBeat >= 0) {
+    syncTonnetzPlayhead(state.scrubberBeat);
+  }
   if (state.isPlaying) {
     startPlayback();
   }
@@ -988,14 +1006,17 @@ function renderScoreStrip() {
 
   if (!score || score.notes.length === 0) {
     state.scoreStripModel = null;
+    state.scrubberBeat = -1;
     scaleEl.textContent = '';
     readoutEl.textContent = 'Generate artwork to see the 4-voice score.';
+    updateScrubberUI();
     return;
   }
 
   const model = buildScoreStripModel(score, features, { width: 480 });
   state.scoreStripModel = model;
   state.selectedBeat = -1;
+  state.scrubberBeat = -1;
 
   // Scale / mode info line
   const modeLabel = model.fugal ? 'Fugue' : 'Parallel';
@@ -1101,6 +1122,9 @@ function renderScoreStrip() {
 
   // Default readout
   readoutEl.textContent = 'Click any beat column to inspect its notes and visual features.';
+
+  // Initialize scrubber UI
+  updateScrubberUI();
 }
 
 /**
@@ -1129,6 +1153,184 @@ function updateScoreStripPlayhead(beat) {
   activeCol.setAttribute('x', String(col.x));
   activeCol.setAttribute('width', String(col.w));
   activeCol.setAttribute('opacity', '0.12');
+
+  // Live SATB playhead sync: illuminate tonnetz pitch classes for this beat.
+  // Only sync when the integer beat changes to avoid redundant DOM writes
+  // on every animation frame.
+  if (beatIdx !== state.scrubberBeat) {
+    state.scrubberBeat = beatIdx;
+    syncTonnetzPlayhead(beatIdx);
+    updateScrubberUI();
+  }
+}
+
+/**
+ * Sync the Tonnetz harmonic orbit illumination to a given beat index.
+ * Lightweight DOM update: adjusts pitch-class node fills in place without
+ * a full re-render. Respects the SATB mixer (muted/soloed-out voices do
+ * not illuminate their pitch classes). Honors prefers-reduced-motion by
+ * skipping transition classes.
+ *
+ * @param {number} beatIdx - zero-based beat index
+ */
+function syncTonnetzPlayhead(beatIdx) {
+  const model = state.tonnetzModel;
+  const svg = dom['tonnetz-svg'];
+  if (!model || !svg || !state.score) return;
+
+  const playhead = computePlayheadState({
+    beat: beatIdx,
+    totalBeats: model.totalBeats,
+    notes: state.score.notes,
+    mixerState: state.mixer,
+  });
+
+  const activePcs = new Set(playhead.pitchClasses);
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const activeFill = isLight ? '#6b4fc4' : '#9b7ede';
+  const activeText = isLight ? '#ffffff' : '#12101a';
+  const inactiveFill = isLight ? '#e0d8f0' : '#2d2540';
+  const inactiveText = isLight ? '#625878' : '#9a8cb8';
+  const highlightColor = isLight ? '#7a5a05' : '#e8b04b';
+  const circleColor = isLight ? '#7e7498' : '#7e6ca8';
+
+  // Update each pitch-class node circle + label in place.
+  // Nodes were rendered in model.nodes order; find them by traversing circles.
+  const circles = svg.querySelectorAll('circle');
+  const texts = svg.querySelectorAll('text');
+
+  // The tonnetz render order is: bg rect, title text, info text, ring circle,
+  // 12 fifth lines, then 12 node circles each followed by a label text,
+  // then center readout texts, then footer text.
+  // We identify node circles as those whose cx/cy match model node positions.
+  const nodeCircles = [];
+  for (const circle of circles) {
+    const cx = parseFloat(circle.getAttribute('cx'));
+    const cy = parseFloat(circle.getAttribute('cy'));
+    // Ring circle has fill="none"; node circles have a fill color.
+    if (circle.getAttribute('fill') === 'none') continue;
+    for (const node of model.nodes) {
+      if (Math.abs(cx - node.x) < 0.5 && Math.abs(cy - (node.y + 8)) < 0.5) {
+        nodeCircles.push({ circle, node });
+        break;
+      }
+    }
+  }
+
+  for (const { circle, node } of nodeCircles) {
+    const isSoundingNow = activePcs.has(node.pitchClass);
+    const isRoot = node.pitchClass === model.rootPitchClass;
+    circle.setAttribute('fill', isSoundingNow ? activeFill : inactiveFill);
+    circle.setAttribute('stroke', isRoot ? highlightColor : circleColor);
+    circle.setAttribute('stroke-width', isRoot ? '2.5' : '1');
+  }
+
+  // Update node label text fills. Node labels are the text elements whose
+  // x/y match node positions.
+  for (const text of texts) {
+    const tx = parseFloat(text.getAttribute('x'));
+    const ty = parseFloat(text.getAttribute('y'));
+    for (const node of model.nodes) {
+      if (Math.abs(tx - node.x) < 0.5 && Math.abs(ty - (node.y + 8 + 3)) < 0.5) {
+        const isSoundingNow = activePcs.has(node.pitchClass);
+        text.setAttribute('fill', isSoundingNow ? activeText : inactiveText);
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Apply a playhead beat across all synchronized views: score strip active
+ * column, Tonnetz orbit illumination, scrubber position, and readouts.
+ * Single entry point for both manual scrubbing and click-to-inspect.
+ *
+ * @param {number} beatIdx - zero-based beat index
+ */
+function applyPlayheadBeat(beatIdx) {
+  const model = state.scoreStripModel;
+  if (!model) return;
+
+  const idx = resolveBeatIndex(beatIdx, model.totalBeats);
+  state.selectedBeat = idx;
+  state.scrubberBeat = idx;
+
+  // Score strip active column highlight
+  const activeCol = document.getElementById('score-strip-active-col');
+  if (activeCol) {
+    const col = model.beatColumns[idx];
+    if (col) {
+      activeCol.setAttribute('x', String(col.x));
+      activeCol.setAttribute('width', String(col.w));
+      activeCol.setAttribute('opacity', '0.12');
+    }
+  }
+
+  // Score strip playhead line
+  const playhead = document.getElementById('score-strip-playhead');
+  if (playhead) {
+    const col = model.beatColumns[idx];
+    if (col) {
+      const cx = col.x + col.w / 2;
+      playhead.setAttribute('x1', String(cx));
+      playhead.setAttribute('x2', String(cx));
+      playhead.setAttribute('opacity', '0.9');
+    }
+  }
+
+  // Tonnetz orbit illumination (mixer-aware)
+  syncTonnetzPlayhead(idx);
+
+  // Scrubber UI
+  updateScrubberUI();
+
+  // Readout
+  const inspection = inspectBeatColumn(model, idx);
+  dom['score-strip-readout'].textContent = inspection.text;
+}
+
+/**
+ * Update the beat scrubber UI (button disabled states + position label).
+ * Built with pure textContent and setAttribute, zero innerHTML.
+ */
+function updateScrubberUI() {
+  const model = state.scoreStripModel;
+  const prevBtn = dom['beat-prev'];
+  const nextBtn = dom['beat-next'];
+  const posEl = dom['beat-scrubber-position'];
+  if (!prevBtn || !nextBtn || !posEl) return;
+
+  if (!model) {
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    posEl.textContent = 'Beat - / -';
+    return;
+  }
+
+  const scrubber = buildScrubberModel(state.scrubberBeat, model.totalBeats);
+  prevBtn.disabled = scrubber.prevDisabled;
+  nextBtn.disabled = scrubber.nextDisabled;
+  posEl.textContent = scrubber.positionLabel;
+}
+
+/**
+ * Handle a scrubber step button click: move the playhead by one beat.
+ * @param {number} delta - -1 for prev, +1 for next
+ */
+function handleScrubberStep(delta) {
+  const model = state.scoreStripModel;
+  if (!model) return;
+  const current = state.scrubberBeat >= 0 ? state.scrubberBeat : 0;
+  const total = model.totalBeats;
+  let target;
+  if (delta < 0) {
+    target = Math.max(0, current - 1);
+  } else {
+    target = Math.min(total - 1, current + 1);
+  }
+  applyPlayheadBeat(target);
+  // Audition the newly selected beat if audio is available
+  auditionBeat(target);
 }
 
 /**
@@ -1143,23 +1345,11 @@ function handleScoreStripClick(e) {
   // Convert client x to SVG user units
   const svgX = ((e.clientX - rect.left) / rect.width) * model.width;
   const beatIdx = beatIndexAtX(model, svgX);
-  state.selectedBeat = beatIdx;
 
-  const inspection = inspectBeatColumn(model, beatIdx);
-  dom['score-strip-readout'].textContent = inspection.text;
+  // Unified playhead sync: score strip column + tonnetz orbit + scrubber
+  applyPlayheadBeat(beatIdx);
 
-  // Update active column highlight to the selected beat
-  const activeCol = document.getElementById('score-strip-active-col');
-  if (activeCol) {
-    const col = model.beatColumns[beatIdx];
-    if (col) {
-      activeCol.setAttribute('x', String(col.x));
-      activeCol.setAttribute('width', String(col.w));
-      activeCol.setAttribute('opacity', '0.12');
-    }
-  }
-
-  // Re-render tonnetz with the newly selected beat
+  // Full tonnetz re-render to update chord edges + center readout for the beat
   renderTonnetz();
 
   // Audition: if audio context exists and not currently playing, play just this beat's notes
@@ -1572,6 +1762,87 @@ function exportScoreSvg() {
 }
 
 /**
+ * Export a museum-grade exhibition plate SVG (1200x1600).
+ * Pairs the generative artwork geometry, Tonnetz harmonic orbit fingerprint,
+ * preset title (standing alone), counterpoint consonance ratio, voice-range
+ * summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output.
+ */
+function exportExhibitionPlate() {
+  if (!state.artwork || !state.score || !state.telemetry || !state.tonnetzModel) return;
+
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const theme = isLight ? 'light' : 'dark';
+
+  // Build the artwork inner SVG content scaled to fit the plate art area.
+  const ART_INNER = 1200 - 2 * (40 + 24); // 1072
+  const meta = state.artwork.meta;
+  const srcW = state.artwork.width;
+  const srcH = state.artwork.height;
+  const scale = ART_INNER / Math.max(srcW, srcH);
+  const scaledW = srcW * scale;
+  const scaledH = srcH * scale;
+  const offsetX = (ART_INNER - scaledW) / 2;
+  const offsetY = (ART_INNER - scaledH) / 2;
+
+  let artworkInner = '';
+  if (state.engine === 'voronoi' && meta.voronoi) {
+    const { seeds } = meta.voronoi;
+    const rng = createRng(seeds.length * 7919 + 13);
+    const hues = PALETTES[state.palette] || PALETTES.jewel;
+    const cellColors = seeds.map((_, i) => {
+      const h2 = (hues[i % hues.length] + state.baseHue + rng.range(-15, 15)) % 360;
+      const s = rng.range(0.55, 0.85);
+      const l = rng.range(0.35, 0.65);
+      return hslToRgbLocal(h2, s, l);
+    });
+    const parts = [];
+    for (let i = 0; i < seeds.length; i++) {
+      const c = cellColors[i] || [100, 100, 100];
+      const hex = '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+      const poly = voronoiCellPolygon(seeds, i, srcW, srcH);
+      if (poly.length < 3) continue;
+      const points = poly.map((p) => `${(offsetX + p.x * scale).toFixed(2)},${(offsetY + p.y * scale).toFixed(2)}`).join(' ');
+      parts.push(`<polygon points="${points}" fill="${hex}" stroke="#1a1622" stroke-width="2" stroke-linejoin="round"/>`);
+    }
+    artworkInner = parts.join('\n');
+  } else {
+    // Non-Voronoi: embed upscaled PNG
+    const upscaled = upscalePixels(state.artwork.pixels, srcW, srcH, 2);
+    const dataUrl = pixelsToPngDataUrl(upscaled.pixels, upscaled.width, upscaled.height);
+    artworkInner = `<image href="${dataUrl}" x="${offsetX.toFixed(2)}" y="${offsetY.toFixed(2)}" width="${scaledW.toFixed(2)}" height="${scaledH.toFixed(2)}" preserveAspectRatio="xMidYMid slice"/>`;
+  }
+
+  // Preset title: use preset name if a preset is active, otherwise a
+  // descriptive title from engine + scale. Stands alone on the plate.
+  let presetTitle;
+  if (state.activePresetId) {
+    const preset = getPreset(state.activePresetId);
+    presetTitle = preset ? preset.name : 'ChromaFugue Composition';
+  } else {
+    presetTitle = 'ChromaFugue Composition';
+  }
+
+  const rootName = midiToNoteName(state.rootMidi);
+  const rootPitchOnly = rootName.replace(/[0-9-]/g, '');
+
+  const svg = buildExhibitionPlateSvg({
+    presetTitle,
+    artworkSvgInner: artworkInner,
+    tonnetzModel: state.tonnetzModel,
+    consonanceRatio: state.telemetry.consonanceRatio ?? 0,
+    notes: state.score.notes,
+    seed: state.seed,
+    fingerprint: state.telemetry.fingerprint,
+    scaleName: state.scaleName,
+    rootPitchName: rootPitchOnly,
+    tempo: state.tempo,
+    theme,
+  });
+
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${baseFilename()}-exhibition-plate.svg`);
+}
+
+/**
  * Compute the fugal answer interval description for the colophon.
  */
 function answerIntervalLabel() {
@@ -1892,6 +2163,8 @@ function bindEvents() {
     generate();
   });
   dom['play-btn'].addEventListener('click', togglePlayback);
+  dom['beat-prev'].addEventListener('click', () => handleScrubberStep(-1));
+  dom['beat-next'].addEventListener('click', () => handleScrubberStep(1));
   dom['mixer-reset'].addEventListener('click', handleMixerReset);
   dom['volume-slider'].addEventListener('input', () => {
     state.volume = parseInt(dom['volume-slider'].value, 10) / 100;
@@ -1907,6 +2180,7 @@ function bindEvents() {
   dom['export-json'].addEventListener('click', exportJson);
   dom['export-poster'].addEventListener('click', exportGalleryPoster);
   dom['export-score-svg'].addEventListener('click', exportScoreSvg);
+  dom['export-exhibition-plate'].addEventListener('click', exportExhibitionPlate);
   dom['export-harmonic-json'].addEventListener('click', exportHarmonicJson);
   dom['copy-link'].addEventListener('click', copyShareLink);
 

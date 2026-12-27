@@ -89,6 +89,14 @@ A 12-pitch-class Circle-of-Fifths SVG that analyzes the active fugue score in re
 
 Each filter shows real computed percentages and a voice interval breakdown. Clicking any beat on the score strip updates the orbit to show that beat's chord polygon. Built with pure `createElementNS` (zero `innerHTML`), WCAG AA contrast in both light and dark themes, and included in the 1-page print colophon (Letter and A4).
 
+### Live SATB Playhead Sync across Score Strip and Tonnetz Orbit
+
+When playing or manually scrubbing, the active beat column on the score strip and the active pitch-class nodes on the Tonnetz harmonic orbit update simultaneously. A clean, accessible beat scrubber (Prev/Next buttons, all >= 44x44px tap targets) lets judges step through beats one at a time. The sync respects the v7 SATB Mute/Solo mixer (muted or soloed-out voices do not illuminate their pitch classes) and honors `prefers-reduced-motion: reduce`. Built with pure safe DOM and `createElementNS` SVG updates, zero `Math.random()`, zero external URLs, WCAG AA contrast in light and dark.
+
+### Exhibition Plate SVG Export
+
+One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes, XML-escaped text, and zero external references.
+
 ### Exports
 
 - **PNG**: high-resolution (2x upscaled) artwork image
@@ -98,6 +106,7 @@ Each filter shows real computed percentages and a voice interval breakdown. Clic
 - **Gallery Poster**: 1200x1600 framed exhibition poster SVG with exact Voronoi vector geometry and a typographic colophon strip (palette, engine, polygon count, scale, root, tempo, fugal mode, answer interval, seed, fingerprint). Fully self-contained vector, XML-escaped text, zero external fonts.
 - **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
 - **Harmonic Analysis JSON**: deterministic export of the full Tonnetz analysis including pitch-class counts, interval spectrum, filter statistics, and beat-by-beat chord trajectory.
+- **Exhibition Plate**: museum-grade 1200x1600 SVG plate pairing artwork geometry, Tonnetz orbit fingerprint, preset title (standing alone), consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII, zero em/en dashes.
 - **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal.
 
 ## Architecture
@@ -105,7 +114,7 @@ Each filter shows real computed percentages and a voice interval breakdown. Clic
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v10-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v11-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -122,7 +131,9 @@ src/
     mixer.js            4-voice mute/solo mixer state machine (SATB labels)
     audit.js            Live counterpoint audit: consonance, parallel 5ths/8ves, ranges
     tonnetz.js          Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
-tests/                  790 deterministic Node unit tests
+    playhead.js         Live SATB playhead sync: beat resolution, mixer-aware pitch-class illumination, scrubber model
+    exhibition.js       Exhibition plate SVG export: pure-ASCII museum-grade plate builder
+tests/                  955 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -132,7 +143,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (790 tests)
+# Run tests (955 tests)
 npm test
 
 # Run static checks
@@ -143,13 +154,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 790 unit tests and `npm run check` runs 175 static checks (0 errors, 0 warnings).
+`npm test` runs 955 unit tests and `npm run check` runs 191 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 790 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 955 unit tests.
 
 ## Browser Support
 

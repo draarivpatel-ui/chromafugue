@@ -4,7 +4,7 @@
  * beat-column inspection, XML escaping, score strip SVG serializer,
  * preset-hash invariance (all 6 FNV-1a fingerprints byte-identical),
  * MIDI byte-count invariance, consonance metric invariance,
- * and chromafugue-v10-static SW scope/precache.
+ * and chromafugue-v11-static SW scope/precache.
  */
 
 import { test } from 'node:test';
@@ -494,14 +494,14 @@ for (const preset of PRESETS) {
 // SW v8 scope
 // ---------------------------------------------------------------------------
 
-test('v6: sw.js cache name is chromafugue-v10-static', () => {
+test('v6: sw.js cache name is chromafugue-v11-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v10-static'"), 'sw.js must use v10 cache name');
+  assert.ok(sw.includes("'chromafugue-v11-static'"), 'sw.js must use v11 cache name');
 });
 
-test('v6: sw.js does not reference old v9 cache name', () => {
+test('v6: sw.js does not reference old v10 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v9-static'), 'sw.js must not reference v9');
+  assert.ok(!sw.includes('chromafugue-v10-static'), 'sw.js must not reference v10');
 });
 
 test('v6: sw.js precaches scorestrip.js', () => {
@@ -524,9 +524,9 @@ test('v6: sw.js uses synchronous event.waitUntil()', () => {
   assert.ok(sw.includes('event.waitUntil('), 'must use event.waitUntil()');
 });
 
-test('v6: check.mjs asserts chromafugue-v10 cache prefix', () => {
+test('v6: check.mjs asserts chromafugue-v11 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v10'), 'check.mjs must validate v9 prefix');
+  assert.ok(check.includes('chromafugue-v11'), 'check.mjs must validate v10 prefix');
 });
 
 // ---------------------------------------------------------------------------

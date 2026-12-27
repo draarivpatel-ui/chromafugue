@@ -148,6 +148,15 @@
         <svg id="score-strip" class="score-strip" viewBox="0 0 480 200" role="img" aria-label="Interactive 4-voice counterpoint score strip. Click a beat column to inspect its notes.">
           <!-- populated by app.js via safe DOM APIs -->
         </svg>
+        <div class="beat-scrubber" id="beat-scrubber" role="group" aria-label="Beat scrubber step controls">
+          <button id="beat-prev" class="beat-scrubber-btn" type="button" aria-label="Previous beat" disabled>
+            <span aria-hidden="true">&#9664;</span> Prev
+          </button>
+          <span class="beat-scrubber-position" id="beat-scrubber-position" aria-live="polite">Beat - / -</span>
+          <button id="beat-next" class="beat-scrubber-btn" type="button" aria-label="Next beat" disabled>
+            Next <span aria-hidden="true">&#9654;</span>
+          </button>
+        </div>
         <p class="score-strip-readout" id="score-strip-readout" aria-live="polite">Generate artwork to see the 4-voice score.</p>
       </div>
 
@@ -236,6 +245,7 @@
         <button id="export-json" class="btn btn-export" type="button">Composition JSON</button>
         <button id="export-poster" class="btn btn-export" type="button">Gallery Poster</button>
         <button id="export-score-svg" class="btn btn-export" type="button">Score SVG</button>
+        <button id="export-exhibition-plate" class="btn btn-export" type="button">Exhibition Plate</button>
         <button id="copy-link" class="btn btn-export" type="button">Copy Link</button>
       </div>
     </aside>
