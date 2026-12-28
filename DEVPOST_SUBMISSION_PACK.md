@@ -28,14 +28,15 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **955 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, pure-ASCII guards, and SW v11 scope.
-- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v11-static).
+- **1109 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, counterpoint voice leading inspector, pure-ASCII guards, and SW v12 scope.
+- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v12-static).
 - **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
 - **Interactive 4-Voice Counterpoint Score Strip**: A crisp, color-coded SVG piano-roll that renders the deterministic 4-voice score (Bass, Pad, Melody, Bell) with voice legend, scale name, note pitch/beat grid, and active-step highlight synchronized to the scanhead. Click any beat column to inspect exact note pitches plus luminance/hue/contrast/symmetry readout. One-click Export Score SVG. Built with safe createElementNS DOM APIs, works offline, degrades cleanly with prefers-reduced-motion.
 - **Interactive 4-Voice SATB Mute/Solo Mixer + Live Counterpoint Rule Audit**: Per-voice mute and solo toggles labeled Soprano, Alto, Tenor, and Bass, with a live audit readout showing consonance ratio, parallel fifth and octave counts, voice range spans, and unique pitch-class count. Mixer state shapes playback and the audit only; the canonical score and MIDI export are never altered by mute or solo.
 - **Interactive 12-Pitch-Class Circle-of-Fifths Harmonic Orbit + Interval Spectrum SVG**: A real-time Tonnetz analysis of the active fugue score rendered as a 12-pitch-class circle-of-fifths SVG. Chord polygons connect concurrent voices at each beat, an interval spectrum classifies every semitone interval, five beat-highlight filters (all at least 44x44px) isolate strong consonances, cadences, dissonant tension, and subject entries, harmonic analysis exports as JSON, and the orbit is included in the 1-page Letter and A4 print layout.
 - **Live SATB Playhead Sync across Score Strip and Tonnetz Orbit**: When playing or manually scrubbing, the active beat column on the score strip and the active pitch-class nodes on the Tonnetz harmonic orbit update simultaneously. An accessible beat scrubber (Prev/Next buttons, all at least 44x44px) steps through beats one at a time. The sync respects the SATB Mute/Solo mixer and honors prefers-reduced-motion. Pure safe DOM and createElementNS SVG updates, zero Math.random(), zero external URLs, WCAG AA contrast in both themes.
 - **Exhibition Plate SVG Export**: One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes.
+- **Counterpoint Voice Leading Inspector**: A toggleable motion overlay on the score strip that classifies all 6 SATB voice pairs per beat transition into 5 species-counterpoint motion types (contrary, oblique, similar, parallel, static), each color-coded on the score strip. Computes a counterpoint quality score (0-100), detects parallel perfect fifths/octaves and cadence resolutions, and shows per-transition and overall summary readouts. Respects the SATB mixer and syncs with the live playhead. Built with safe DOM APIs, zero Math.random(), zero external URLs.
 - **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
 
 ## Measured Telemetry Across All 6 Presets
@@ -114,7 +115,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-955 tests passing (0 failures)
+1109 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -153,7 +154,8 @@ Coverage areas:
 - Preset hash invariance (all 6 FNV-1a fingerprints byte-identical: 16f2540d, ccec463a, e5f85061, 7a691abf, b7b4f80d, 5d595333)
 - MIDI byte-count invariance (357, 356, 431, 295, 359, 358 bytes)
 - Consonance metric invariance (59%, 76%, 85%, 92%, 79%, 97%)
-- SW v11 scope (chromafugue-v11-static cache name, no v10 reference, mixer.js, audit.js, tonnetz.js, playhead.js, and exhibition.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
+- SW v12 scope (chromafugue-v12-static cache name, no v11 reference, mixer.js, audit.js, tonnetz.js, playhead.js, exhibition.js, and voiceleading.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
+- Counterpoint voice leading inspector (motion classification for all 5 types with edge cases, voice leading analysis across all 6 SATB pairs, parallel perfect and hidden perfect detection, cadence resolution detection, model building with quality score normalization, deterministic output, input immutability, per-transition and summary readout formatting with pure-ASCII verification, SVG overlay generation with theme colors and mixer-aware filtering, XML escaping, WCAG AA contrast for all motion colors in both themes)
 - Live SATB playhead sync (beat index resolution with float/NaN/Infinity clamping, previous/next beat stepping with boundary clamping, mixer-aware sounding pitch-class computation per beat, per-voice pitch-class maps with mute/solo filtering, unified playhead state with first/last beat flags, scrubber model with disabled-state logic and position labels, input immutability, determinism)
 - Exhibition plate SVG export (pure-ASCII guard with throw on non-ASCII input, isPureAscii detection for em/en dashes and non-ASCII bytes, voice-range summary with SATB labels and semitone spans, Tonnetz orbit fingerprint SVG group with theme colors, 1200x1600 plate structure with standing-alone title, consonance ratio display, seed and FNV-1a fingerprint line, XML escaping of malicious input, light/dark theme colors, determinism, zero external URLs)
 - Beat scrubber UI (index.html structure for scrubber container, prev/next buttons, position display, export-exhibition-plate button; app.js integration for syncTonnetzPlayhead, applyPlayheadBeat, updateScrubberUI, handleScrubberStep, exportExhibitionPlate; safe-DOM verification with zero innerHTML; styles.css 44px min-width/min-height tap targets, focus-visible, print hidden)
@@ -162,7 +164,7 @@ Coverage areas:
 
 ## Static Checks
 
-`npm run check` runs 191 static checks (0 errors, 0 warnings). It validates:
+`npm run check` runs 201 static checks (0 errors, 0 warnings). It validates:
 - Syntax of all JS/MJS files via `node --check`
 - Zero external runtime URLs in source
 - Zero unseeded randomness (no `Math.random()`)
@@ -173,7 +175,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v11-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v12-static` with scoped `chromafugue-` cleanup
 - Docs parity: DEVPOST_SUBMISSION_PACK.md and README.md reference the active SW cache name, agree on the exact total test count and static check count, list per-file test counts that sum to the total, and list every test file and engine module present on disk
 
 ## How to Run
@@ -182,7 +184,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (955 tests)
+# Run tests (1109 tests)
 npm test
 
 # Run static checks
@@ -201,7 +203,7 @@ Or simply open `index.html` in any modern browser. No installation required.
 chromafugue-innovart/
   index.html                  Studio UI
   styles.css                  Dark/light gallery theme
-  sw.js                       Service worker (offline support, v11 cache)
+  sw.js                       Service worker (offline support, v12 cache)
   manifest.webmanifest        PWA manifest
   .nojekyll                   0-byte (for GitHub Pages)
   LICENSE                     MIT
@@ -224,6 +226,7 @@ chromafugue-innovart/
       tonnetz.js              Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
       playhead.js             Live SATB playhead sync: beat resolution, mixer-aware illumination, scrubber model
       exhibition.js           Exhibition plate SVG export: pure-ASCII museum-grade plate builder
+      voiceleading.js         Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
@@ -237,6 +240,7 @@ chromafugue-innovart/
     v7.test.mjs              126 tests
     v8.test.mjs              137 tests
     v9.test.mjs              165 tests
+    v10.test.mjs             154 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server

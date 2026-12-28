@@ -567,6 +567,78 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   margin-bottom: 6px;
 }
 
+.score-strip-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Voice leading toggle button (>= 44px tap target) */
+.voice-leading-toggle {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 6px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  transition: all 0.15s;
+}
+
+.voice-leading-toggle:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.voice-leading-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.voice-leading-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--active-border);
+}
+
+/* Voice leading readout and summary */
+.voice-leading-readout {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.voice-leading-summary {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-faint);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
 .score-strip-title {
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1231,6 +1303,9 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   .score-strip-actions,
   .score-strip-export,
   .beat-scrubber,
+  .voice-leading-toggle,
+  .voice-leading-readout,
+  .voice-leading-summary,
   .mixer-reset,
   .app-footer {
     display: none !important;

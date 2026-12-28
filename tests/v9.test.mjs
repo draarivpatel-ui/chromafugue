@@ -3,7 +3,7 @@
  * Verifies: Live SATB Playhead Sync module (beat resolution, mixer-aware
  * pitch-class illumination, scrubber model), Exhibition Plate SVG export
  * (pure-ASCII guard, voice-range summary, orbit fingerprint, plate builder),
- * safe-DOM construction, chromafugue-v11-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v12-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -858,17 +858,17 @@ for (const preset of PRESETS) {
 }
 
 // ---------------------------------------------------------------------------
-// SW v11 parity
+// SW v12 parity
 // ---------------------------------------------------------------------------
 
-test('v9: sw.js cache name is chromafugue-v11-static', () => {
+test('v9: sw.js cache name is chromafugue-v12-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v11-static'"), 'sw.js must use v11 cache name');
+  assert.ok(sw.includes("'chromafugue-v12-static'"), 'sw.js must use v12 cache name');
 });
 
-test('v9: sw.js does not reference old v10 cache name', () => {
+test('v9: sw.js does not reference old v11 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v10-static'), 'sw.js must not reference v10');
+  assert.ok(!sw.includes('chromafugue-v11-static'), 'sw.js must not reference v11');
 });
 
 test('v9: sw.js precaches playhead.js', () => {
@@ -896,9 +896,9 @@ test('v9: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v9: check.mjs asserts chromafugue-v11 cache prefix', () => {
+test('v9: check.mjs asserts chromafugue-v12 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v11'), 'check.mjs must validate v11 prefix');
+  assert.ok(check.includes('chromafugue-v12'), 'check.mjs must validate v12 prefix');
 });
 
 // ---------------------------------------------------------------------------

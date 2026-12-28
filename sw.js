@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v11-static';
+const CACHE_NAME = 'chromafugue-v12-static';
 
 const PRECACHE_URLS = [
   './',
@@ -22,6 +22,7 @@ const PRECACHE_URLS = [
   'src/engine/tonnetz.js',
   'src/engine/playhead.js',
   'src/engine/exhibition.js',
+  'src/engine/voiceleading.js',
 ];
 
 self.addEventListener('install', (event) => {

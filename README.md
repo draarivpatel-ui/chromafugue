@@ -93,6 +93,18 @@ Each filter shows real computed percentages and a voice interval breakdown. Clic
 
 When playing or manually scrubbing, the active beat column on the score strip and the active pitch-class nodes on the Tonnetz harmonic orbit update simultaneously. A clean, accessible beat scrubber (Prev/Next buttons, all >= 44x44px tap targets) lets judges step through beats one at a time. The sync respects the v7 SATB Mute/Solo mixer (muted or soloed-out voices do not illuminate their pitch classes) and honors `prefers-reduced-motion: reduce`. Built with pure safe DOM and `createElementNS` SVG updates, zero `Math.random()`, zero external URLs, WCAG AA contrast in light and dark.
 
+### Counterpoint Voice Leading Inspector
+
+A toggleable motion overlay on the score strip that visualizes how each SATB voice pair moves between consecutive beats. Six voice pairs (Bass-Tenor, Bass-Alto, Bass-Soprano, Tenor-Alto, Tenor-Soprano, Alto-Soprano) are classified per beat transition into five species-counterpoint motion types, each color-coded on the score strip:
+
+- **Contrary** (green): voices move in opposite directions, the gold standard of counterpoint
+- **Oblique** (blue): one voice holds while the other moves
+- **Similar** (gold): both voices move in the same direction by different intervals
+- **Parallel** (red): both voices move in the same direction by the same interval, with automatic detection of parallel perfect fifths and octaves
+- **Static** (gray, dashed): both voices hold the same pitch
+
+The inspector computes a counterpoint quality score (0-100) weighting contrary and oblique motion positively and parallel motion negatively, detects cadence resolutions where dissonance resolves to consonance at barlines, and shows a per-transition readout plus an overall summary. The overlay respects the SATB mixer (muted voices show no motion lines), syncs with the live playhead, and is built with safe DOM APIs. Toggle it with the Voice Leading button in the score strip header.
+
 ### Exhibition Plate SVG Export
 
 One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes, XML-escaped text, and zero external references.
@@ -114,7 +126,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v11-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v12-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -133,7 +145,8 @@ src/
     tonnetz.js          Tonnetz pitch-class harmonic orbit: analysis, model, SVG serializer
     playhead.js         Live SATB playhead sync: beat resolution, mixer-aware pitch-class illumination, scrubber model
     exhibition.js       Exhibition plate SVG export: pure-ASCII museum-grade plate builder
-tests/                  955 deterministic Node unit tests
+    voiceleading.js     Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
+tests/                  1109 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -143,7 +156,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (955 tests)
+# Run tests (1109 tests)
 npm test
 
 # Run static checks
@@ -154,13 +167,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 955 unit tests and `npm run check` runs 191 static checks (0 errors, 0 warnings).
+`npm test` runs 1109 unit tests and `npm run check` runs 201 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 955 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1109 unit tests.
 
 ## Browser Support
 

@@ -143,7 +143,10 @@
       <div class="score-strip-wrap">
         <div class="score-strip-header">
           <span class="score-strip-title" id="score-strip-scale" aria-live="polite"></span>
-          <div class="score-strip-legend" id="score-strip-legend" role="group" aria-label="Voice legend"></div>
+          <div class="score-strip-header-right">
+            <div class="score-strip-legend" id="score-strip-legend" role="group" aria-label="Voice legend"></div>
+            <button id="voice-leading-toggle" class="voice-leading-toggle" type="button" aria-pressed="false" aria-label="Toggle voice leading motion overlay">Voice Leading</button>
+          </div>
         </div>
         <svg id="score-strip" class="score-strip" viewBox="0 0 480 200" role="img" aria-label="Interactive 4-voice counterpoint score strip. Click a beat column to inspect its notes.">
           <!-- populated by app.js via safe DOM APIs -->
@@ -158,6 +161,8 @@
           </button>
         </div>
         <p class="score-strip-readout" id="score-strip-readout" aria-live="polite">Generate artwork to see the 4-voice score.</p>
+        <p class="voice-leading-readout" id="voice-leading-readout" aria-live="polite" hidden></p>
+        <p class="voice-leading-summary" id="voice-leading-summary" aria-live="polite" hidden></p>
       </div>
 
       <!-- 4-Voice Mute/Solo Mixer + Live Counterpoint Audit -->

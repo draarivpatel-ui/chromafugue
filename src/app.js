@@ -61,6 +61,12 @@ import {
 import {
   buildExhibitionPlateSvg,
 } from './engine/exhibition.js';
+import {
+  buildVoiceLeadingModel,
+  formatVoiceLeadingReadout,
+  formatVoiceLeadingSummary,
+  voiceLeadingOverlaySvg,
+} from './engine/voiceleading.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -95,6 +101,9 @@ const state = {
   // Tonnetz / Harmonic Orbit
   tonnetzModel: null,
   tonnetzFilter: 'all',
+  // Voice Leading Inspector
+  voiceLeadingModel: null,
+  voiceLeadingEnabled: false,
   // Playback
   isPlaying: false,
   audioCtx: null,
@@ -127,6 +136,7 @@ function cacheDom() {
     'volume-slider', 'now-playing', 'piano-roll',
     'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
     'beat-scrubber', 'beat-prev', 'beat-next', 'beat-scrubber-position',
+    'voice-leading-toggle', 'voice-leading-readout', 'voice-leading-summary',
     'mixer-grid', 'mixer-reset', 'audit-readout', 'audit-value',
     'tonnetz-svg', 'tonnetz-filters', 'tonnetz-readout', 'export-harmonic-json',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
@@ -538,11 +548,15 @@ function generate() {
   // Tonnetz / Harmonic Orbit model (additive: reads score, alters nothing)
   state.tonnetzModel = buildTonnetzModel(score, { size: 280 });
 
+  // Voice Leading Inspector model (additive: reads score, alters nothing)
+  state.voiceLeadingModel = buildVoiceLeadingModel(score);
+
   updateTelemetryUI();
   renderScoreStrip();
   updateMixerUI();
   updateAuditReadout();
   renderTonnetz();
+  updateVoiceLeadingReadout();
   dom['play-btn'].disabled = false;
   updateNowPlayingIdle();
 }
@@ -640,6 +654,7 @@ function handleMixerToggle(voiceId, action) {
   renderScoreStrip();
   updateAuditReadout();
   renderTonnetz();
+  updateVoiceLeadingReadout();
   // Re-sync playhead illumination with the new mixer state
   if (state.scrubberBeat >= 0) {
     syncTonnetzPlayhead(state.scrubberBeat);
@@ -659,6 +674,7 @@ function handleMixerReset() {
   renderScoreStrip();
   updateAuditReadout();
   renderTonnetz();
+  updateVoiceLeadingReadout();
   if (state.scrubberBeat >= 0) {
     syncTonnetzPlayhead(state.scrubberBeat);
   }
@@ -1125,6 +1141,9 @@ function renderScoreStrip() {
 
   // Initialize scrubber UI
   updateScrubberUI();
+
+  // Render voice leading overlay if enabled
+  renderVoiceLeadingOverlay();
 }
 
 /**
@@ -1161,6 +1180,8 @@ function updateScoreStripPlayhead(beat) {
     state.scrubberBeat = beatIdx;
     syncTonnetzPlayhead(beatIdx);
     updateScrubberUI();
+    renderVoiceLeadingOverlay();
+    updateVoiceLeadingReadout();
   }
 }
 
@@ -1287,6 +1308,10 @@ function applyPlayheadBeat(beatIdx) {
   // Readout
   const inspection = inspectBeatColumn(model, idx);
   dom['score-strip-readout'].textContent = inspection.text;
+
+  // Voice leading overlay + readout sync
+  renderVoiceLeadingOverlay();
+  updateVoiceLeadingReadout();
 }
 
 /**
@@ -1379,6 +1404,112 @@ function auditionBeat(beatIdx) {
   for (const note of beatNotes) {
     playNote(ctx, state.masterGain, note, startTime, beatDuration);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Counterpoint Voice Leading Inspector
+// ---------------------------------------------------------------------------
+
+/**
+ * Handle the voice leading toggle button click.
+ * Toggles the motion overlay on the score strip and updates readouts.
+ */
+function handleVoiceLeadingToggle() {
+  state.voiceLeadingEnabled = !state.voiceLeadingEnabled;
+  const btn = dom['voice-leading-toggle'];
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(state.voiceLeadingEnabled));
+  }
+  renderScoreStrip();
+  updateVoiceLeadingReadout();
+}
+
+/**
+ * Render the voice leading motion overlay on the score strip SVG.
+ * Uses safe createElementNS and DOMParser APIs with zero raw HTML injection.
+ * Lines are color-coded by motion type (parallel=red, similar=gold,
+ * contrary=green, oblique=blue, static=gray). Respects the SATB mixer
+ * (muted voices show no lines).
+ */
+function renderVoiceLeadingOverlay() {
+  const svg = dom['score-strip'];
+  const model = state.scoreStripModel;
+  const vlModel = state.voiceLeadingModel;
+  if (!svg || !model || !vlModel || !state.voiceLeadingEnabled) return;
+
+  // Remove any existing overlay
+  const existing = svg.querySelector('#voice-leading-overlay');
+  if (existing) existing.remove();
+
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const activeTransition = state.scrubberBeat >= 0 && state.scrubberBeat < vlModel.transitionCount
+    ? state.scrubberBeat
+    : -1;
+
+  // Build the overlay as an SVG string, then parse it into DOM nodes
+  // using createElementNS and DOMParser (safe, no raw HTML injection).
+  const overlayStr = voiceLeadingOverlaySvg(vlModel, model, {
+    activeTransition,
+    theme: isLight ? 'light' : 'dark',
+    mixerState: state.mixer,
+  });
+
+  if (!overlayStr) return;
+
+  // Parse the SVG string into a temporary container, then import nodes.
+  // We use DOMParser which is safe (text/html or image/svg+xml parsing
+  // does not execute scripts).
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(
+    `<svg xmlns="http://www.w3.org/2000/svg">${overlayStr}</svg>`,
+    'image/svg+xml'
+  );
+  const overlayGroup = doc.querySelector('#voice-leading-overlay');
+  if (!overlayGroup) return;
+
+  // Import each child into the live SVG document
+  const children = Array.from(overlayGroup.children);
+  const importedGroup = svgEl('g', { id: 'voice-leading-overlay' });
+  for (const child of children) {
+    const imported = document.importNode(child, true);
+    importedGroup.appendChild(imported);
+  }
+
+  // Insert the overlay after the notes group but before the playhead
+  const playhead = svg.querySelector('#score-strip-playhead');
+  if (playhead) {
+    svg.insertBefore(importedGroup, playhead);
+  } else {
+    svg.appendChild(importedGroup);
+  }
+}
+
+/**
+ * Update the voice leading readout and summary text.
+ * Shows the motion analysis for the current beat transition and the
+ * overall counterpoint quality summary. Built with pure textContent.
+ */
+function updateVoiceLeadingReadout() {
+  const readoutEl = dom['voice-leading-readout'];
+  const summaryEl = dom['voice-leading-summary'];
+  if (!readoutEl || !summaryEl) return;
+
+  const vlModel = state.voiceLeadingModel;
+  if (!vlModel || !state.voiceLeadingEnabled) {
+    readoutEl.hidden = true;
+    summaryEl.hidden = true;
+    return;
+  }
+
+  readoutEl.hidden = false;
+  summaryEl.hidden = false;
+
+  // Per-transition readout for the current scrubber beat
+  const beatIdx = state.scrubberBeat >= 0 ? state.scrubberBeat : 0;
+  readoutEl.textContent = formatVoiceLeadingReadout(vlModel, beatIdx);
+
+  // Overall summary
+  summaryEl.textContent = formatVoiceLeadingSummary(vlModel);
 }
 
 // ---------------------------------------------------------------------------
@@ -2165,6 +2296,7 @@ function bindEvents() {
   dom['play-btn'].addEventListener('click', togglePlayback);
   dom['beat-prev'].addEventListener('click', () => handleScrubberStep(-1));
   dom['beat-next'].addEventListener('click', () => handleScrubberStep(1));
+  dom['voice-leading-toggle'].addEventListener('click', handleVoiceLeadingToggle);
   dom['mixer-reset'].addEventListener('click', handleMixerReset);
   dom['volume-slider'].addEventListener('input', () => {
     state.volume = parseInt(dom['volume-slider'].value, 10) / 100;
