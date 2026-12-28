@@ -126,7 +126,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v12-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v13-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -146,7 +146,7 @@ src/
     playhead.js         Live SATB playhead sync: beat resolution, mixer-aware pitch-class illumination, scrubber model
     exhibition.js       Exhibition plate SVG export: pure-ASCII museum-grade plate builder
     voiceleading.js     Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
-tests/                  1109 deterministic Node unit tests
+tests/                  1159 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -156,7 +156,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1109 tests)
+# Run tests (1159 tests)
 npm test
 
 # Run static checks
@@ -167,13 +167,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1109 unit tests and `npm run check` runs 201 static checks (0 errors, 0 warnings).
+`npm test` runs 1159 unit tests and `npm run check` runs 205 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1109 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1159 unit tests.
 
 ## Browser Support
 

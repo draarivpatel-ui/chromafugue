@@ -857,7 +857,7 @@ directly, no spacing exception needed), 44px touch target on mobile. */
 
 .mixer-btn[aria-pressed="true"].mixer-btn-mute {
   background: var(--danger);
-  color: #ffffff;
+  color: var(--bg);
   border-color: var(--danger);
 }
 

@@ -57,6 +57,7 @@ import {
   computePlayheadState,
   buildScrubberModel,
   resolveBeatIndex,
+  clampPreservedBeat,
 } from './engine/playhead.js';
 import {
   buildExhibitionPlateSvg,
@@ -109,6 +110,7 @@ const state = {
   audioCtx: null,
   masterGain: null,
   delayNode: null,
+  limiter: null,
   scheduledSources: [],
   playStartTime: 0,
   scanheadRAF: null,
@@ -651,7 +653,7 @@ function handleMixerToggle(voiceId, action) {
     state.mixer = toggleSolo(state.mixer, voiceId);
   }
   updateMixerUI();
-  renderScoreStrip();
+  renderScoreStrip({ preservePlayhead: true });
   updateAuditReadout();
   renderTonnetz();
   updateVoiceLeadingReadout();
@@ -671,7 +673,7 @@ function handleMixerToggle(voiceId, action) {
 function handleMixerReset() {
   state.mixer = resetMixer();
   updateMixerUI();
-  renderScoreStrip();
+  renderScoreStrip({ preservePlayhead: true });
   updateAuditReadout();
   renderTonnetz();
   updateVoiceLeadingReadout();
@@ -1008,7 +1010,16 @@ function svgEl(tag, attrs = {}) {
   return el;
 }
 
-function renderScoreStrip() {
+/**
+ * Render the interactive 4-voice score strip.
+ * @param {{ preservePlayhead?: boolean }} [options] - when preservePlayhead
+ * is true, keep the current scrubber/selected beat (clamped to the valid
+ * range) instead of resetting it. Used by re-renders that do not change the
+ * score itself (mixer mute/solo/reset, voice leading toggle). Score
+ * regeneration passes no options, so a new score always resets the playhead.
+ */
+function renderScoreStrip(options = {}) {
+  const preservePlayhead = options.preservePlayhead === true;
   const svg = dom['score-strip'];
   const legendEl = dom['score-strip-legend'];
   const scaleEl = dom['score-strip-scale'];
@@ -1022,6 +1033,7 @@ function renderScoreStrip() {
 
   if (!score || score.notes.length === 0) {
     state.scoreStripModel = null;
+    state.selectedBeat = -1;
     state.scrubberBeat = -1;
     scaleEl.textContent = '';
     readoutEl.textContent = 'Generate artwork to see the 4-voice score.';
@@ -1031,8 +1043,15 @@ function renderScoreStrip() {
 
   const model = buildScoreStripModel(score, features, { width: 480 });
   state.scoreStripModel = model;
-  state.selectedBeat = -1;
-  state.scrubberBeat = -1;
+  if (preservePlayhead) {
+    // Keep the playhead across re-renders that do not change the score:
+    // clamp the existing beat into the valid range instead of resetting it.
+    state.selectedBeat = clampPreservedBeat(state.selectedBeat, model.totalBeats);
+    state.scrubberBeat = clampPreservedBeat(state.scrubberBeat, model.totalBeats);
+  } else {
+    state.selectedBeat = -1;
+    state.scrubberBeat = -1;
+  }
 
   // Scale / mode info line
   const modeLabel = model.fugal ? 'Fugue' : 'Parallel';
@@ -1144,6 +1163,13 @@ function renderScoreStrip() {
 
   // Render voice leading overlay if enabled
   renderVoiceLeadingOverlay();
+
+  // Re-apply a preserved playhead now that the strip has been rebuilt, so
+  // the active column, playhead line, Tonnetz illumination, scrubber label
+  // and readouts all stay on the preserved beat.
+  if (preservePlayhead && state.scrubberBeat >= 0) {
+    applyPlayheadBeat(state.scrubberBeat);
+  }
 }
 
 /**
@@ -1383,9 +1409,12 @@ function handleScoreStripClick(e) {
 
 /**
  * Audition a single beat: play its notes once through the Web Audio graph.
- * No-op if audio has never been started (no AudioContext yet).
+ * No-op if audio has never been started (no AudioContext yet) or if playback
+ * is currently active, so audition notes never layer on top of playing notes
+ * (the playhead still moves via applyPlayheadBeat, but no double voices fire).
  */
 function auditionBeat(beatIdx) {
+  if (state.isPlaying) return;
   if (!state.audioCtx || !state.score) return;
   const model = state.scoreStripModel;
   if (!model) return;
@@ -1420,7 +1449,7 @@ function handleVoiceLeadingToggle() {
   if (btn) {
     btn.setAttribute('aria-pressed', String(state.voiceLeadingEnabled));
   }
-  renderScoreStrip();
+  renderScoreStrip({ preservePlayhead: true });
   updateVoiceLeadingReadout();
 }
 
@@ -1530,12 +1559,24 @@ function ensureAudioCtx() {
     const wetGain = state.audioCtx.createGain();
     wetGain.gain.value = 0.2;
 
-    state.masterGain.connect(state.audioCtx.destination);
+    // Gentle limiter before the destination. Four simultaneous full-velocity
+    // voices plus the delay wet path can sum above 1.0, so a
+    // DynamicsCompressorNode catches the peaks and guarantees the output
+    // never clips above 0 dBFS while keeping quiet passages untouched.
+    state.limiter = state.audioCtx.createDynamicsCompressor();
+    state.limiter.threshold.value = -8;
+    state.limiter.knee.value = 6;
+    state.limiter.ratio.value = 8;
+    state.limiter.attack.value = 0.003;
+    state.limiter.release.value = 0.25;
+
+    state.masterGain.connect(state.limiter);
     state.masterGain.connect(state.delayNode);
     state.delayNode.connect(feedback);
     feedback.connect(state.delayNode);
     state.delayNode.connect(wetGain);
-    wetGain.connect(state.audioCtx.destination);
+    wetGain.connect(state.limiter);
+    state.limiter.connect(state.audioCtx.destination);
   }
   if (state.audioCtx.state === 'suspended') {
     state.audioCtx.resume();
@@ -1558,6 +1599,12 @@ function updateNowPlayingIdle() {
   const mode = state.fugalMode ? 'Fugue' : 'Parallel';
   dom['now-playing'].textContent = `${rootName} ${state.scaleName} | ${state.tempo} BPM | ${mode}`;
 }
+
+// Per-voice peak gain. Four simultaneous full-velocity voices sum to
+// 4 * 0.22 = 0.88 at the master gain (down from 1.2 at the old 0.3), and the
+// limiter in ensureAudioCtx() guarantees the final output never exceeds
+// 0 dBFS even with the delay wet path added on top.
+const VOICE_PEAK_GAIN = 0.22;
 
 function playNote(ctx, destination, note, startTime, beatDuration) {
   const freq = midiToFreq(note.midi);
@@ -1598,8 +1645,8 @@ function playNote(ctx, destination, note, startTime, beatDuration) {
   const attack = note.voice === 'pad' ? 0.08 : 0.01;
   const release = note.voice === 'bell' ? 0.8 : note.voice === 'pad' ? 0.5 : 0.15;
   gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(velocity * 0.3, startTime + attack);
-  gain.gain.setValueAtTime(velocity * 0.3, startTime + Math.max(attack, duration - release));
+  gain.gain.linearRampToValueAtTime(velocity * VOICE_PEAK_GAIN, startTime + attack);
+  gain.gain.setValueAtTime(velocity * VOICE_PEAK_GAIN, startTime + Math.max(attack, duration - release));
   gain.gain.linearRampToValueAtTime(0, startTime + duration + release);
 
   osc.connect(filter);

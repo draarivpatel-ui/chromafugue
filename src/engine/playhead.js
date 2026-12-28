@@ -72,6 +72,25 @@ export function nextBeatIndex(currentBeat, totalBeats) {
   return Math.min(total - 1, Math.floor(currentBeat) + 1);
 }
 
+/**
+ * Clamp a preserved playhead beat into the valid range of a rebuilt score
+ * strip. Returns -1 when no beat was selected (or the score has no beats),
+ * otherwise the beat clamped to [0, totalBeats - 1]. Used when a re-render
+ * must not reset the playhead (mixer mute/solo/reset toggles, voice leading
+ * toggle) but the beat count may have changed since the beat was selected.
+ *
+ * @param {number} beat - previously selected beat index, or -1 for none
+ * @param {number} totalBeats - beat count of the current score
+ * @returns {number} preserved beat index, or -1 when there is nothing to preserve
+ */
+export function clampPreservedBeat(beat, totalBeats) {
+  const total = Math.floor(totalBeats);
+  if (!Number.isFinite(beat) || beat < 0 || !Number.isFinite(total) || total <= 0) {
+    return -1;
+  }
+  return Math.min(Math.floor(beat), total - 1);
+}
+
 // ---------------------------------------------------------------------------
 // Pitch-class illumination (mixer-aware)
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
  * ChromaFugue v8 tests.
  * Verifies: Tonnetz / Pitch-Class Harmonic Orbit module (pitch-class analysis,
  * interval spectrum, chord trajectory, filter stats, SVG serializer, JSON export),
- * safe-DOM construction, chromafugue-v12-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v13-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -692,17 +692,17 @@ for (const preset of PRESETS) {
 }
 
 // ---------------------------------------------------------------------------
-// SW v12 parity
+// SW v13 parity
 // ---------------------------------------------------------------------------
 
-test('v8: sw.js cache name is chromafugue-v12-static', () => {
+test('v8: sw.js cache name is chromafugue-v13-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v12-static'"), 'sw.js must use v12 cache name');
+  assert.ok(sw.includes("'chromafugue-v13-static'"), 'sw.js must use v13 cache name');
 });
 
-test('v8: sw.js does not reference old v11 cache name', () => {
+test('v8: sw.js does not reference old v12 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v11-static'), 'sw.js must not reference v11');
+  assert.ok(!sw.includes('chromafugue-v12-static'), 'sw.js must not reference v12');
 });
 
 test('v8: sw.js precaches tonnetz.js', () => {
@@ -725,9 +725,9 @@ test('v8: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v8: check.mjs asserts chromafugue-v12 cache prefix', () => {
+test('v8: check.mjs asserts chromafugue-v13 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v12'), 'check.mjs must validate v12 prefix');
+  assert.ok(check.includes('chromafugue-v13'), 'check.mjs must validate v13 prefix');
 });
 
 // ---------------------------------------------------------------------------
