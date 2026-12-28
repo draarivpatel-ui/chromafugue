@@ -16,6 +16,7 @@
 
 import { createRng, clamp, lerp } from './prng.js';
 import { luminance, rgbToHsl } from './generators.js';
+import { samplePerfectIntervalTransitions } from './counterpoint.js';
 
 // ---------------------------------------------------------------------------
 // Musical scales (semitone offsets from root)
@@ -452,6 +453,116 @@ export function composeScore(features, options = {}) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Deterministic rule-based parallel-perfect avoidance.
+ *
+ * Scans the composed score on the shared integer beat grid (via
+ * samplePerfectIntervalTransitions from counterpoint.js) and, whenever a
+ * parallel perfect fifth or octave is found, nudges the adjustable voice's
+ * note at the destination beat by one scale degree (trying upward first,
+ * then downward, then wider intervals) until the parallel is broken.
+ *
+ * Only the generative voices are adjustable: the melody countersubject
+ * (startBeat >= subjectLength) and the pad free-counterpoint section
+ * (startBeat >= entries.pad + subjectLength). The subject, the tonal
+ * answer, and the octave-displaced entries are never altered, so the
+ * tonic answer stays at an exact perfect fifth and all staggered entries
+ * remain intact. Every adjustment uses transposeDiatonic, so all notes
+ * stay strictly in scale and within their voice range.
+ *
+ * The scan-and-nudge loop repeats until no parallel perfects remain or a
+ * deterministic iteration cap is reached. Same input always produces the
+ * same output.
+ *
+ * @param {Array} notes - note events (mutated in place)
+ * @param {number[]} scale - semitone offsets from root
+ * @param {number} rootMidi - root note MIDI number
+ * @param {number} subjectLength - length of the fugal subject in beats
+ * @param {{melody: number, pad: number, bass: number, bell: number}} entries - voice entry beats
+ */
+function avoidParallelPerfects(notes, scale, rootMidi, subjectLength, entries) {
+  const MAX_ITERATIONS = 64;
+  const padFreeStart = entries.pad + subjectLength;
+
+  for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
+    const transitions = samplePerfectIntervalTransitions(notes);
+
+    // Find the first parallel perfect in deterministic scan order.
+    let found = null;
+    for (const t of transitions) {
+      for (const p of t.pairs) {
+        if (p.isParallelPerfect) {
+          found = { fromBeat: t.fromBeat, toBeat: t.toBeat, pair: p };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (!found) return; // Score is clean.
+
+    const sampleTime = found.toBeat + 0.001;
+
+    // Pick the note to adjust: prefer the melody countersubject note
+    // sounding at the destination beat, then the pad free-counterpoint
+    // note. Subject, answer, and octave-displaced entries are untouchable.
+    let target = null;
+    for (const n of notes) {
+      if (n.voice !== 'melody') continue;
+      if (n.startBeat < subjectLength) continue;
+      if (n.startBeat <= sampleTime && sampleTime < n.startBeat + n.durationBeats) {
+        target = n;
+        break;
+      }
+    }
+    if (!target) {
+      for (const n of notes) {
+        if (n.voice !== 'pad') continue;
+        if (n.startBeat < padFreeStart) continue;
+        if (n.startBeat <= sampleTime && sampleTime < n.startBeat + n.durationBeats) {
+          target = n;
+          break;
+        }
+      }
+    }
+    if (!target) return; // No adjustable note; leave the score as-is.
+
+    const range = target.voice === 'melody' ? VOICES.melody : VOICES.pad;
+    const originalMidi = target.midi;
+    const offsets = [1, -1, 2, -2, 3, -3, 4, -4];
+    let resolved = false;
+
+    for (const offset of offsets) {
+      const candidate = transposeDiatonic(originalMidi, scale, rootMidi, offset);
+      if (candidate === originalMidi) continue;
+      if (candidate < range.minMidi || candidate > range.maxMidi) continue;
+
+      target.midi = candidate;
+
+      // Verify this specific parallel is broken.
+      const recheck = samplePerfectIntervalTransitions(notes);
+      const stillThere = recheck.some(
+        (t) =>
+          t.fromBeat === found.fromBeat &&
+          t.pairs.some(
+            (p) =>
+              p.isParallelPerfect &&
+              p.voiceA === found.pair.voiceA &&
+              p.voiceB === found.pair.voiceB
+          )
+      );
+      if (!stillThere) {
+        resolved = true;
+        break;
+      }
+    }
+
+    if (!resolved) {
+      target.midi = originalMidi;
+      return; // Cannot resolve without violating constraints; stop.
+    }
+  }
+}
+
+/**
  * Generate a 4-voice fugal exposition from visual features.
  *
  * Structure (16-beat default, 4/4 time):
@@ -621,6 +732,12 @@ export function composeFugalScore(features, options = {}) {
       });
     }
   }
+
+  // Rule-based parallel-perfect avoidance: nudge generative countersubject
+  // and free-counterpoint notes by scale degrees until no parallel perfect
+  // fifths or octaves remain on the shared integer beat grid. The subject,
+  // tonal answer, and octave-displaced entries are never altered.
+  avoidParallelPerfects(notes, scale, rootMidi, subjectLength, entries);
 
   notes.sort((a, b) => a.startBeat - b.startBeat || a.channel - b.channel);
 

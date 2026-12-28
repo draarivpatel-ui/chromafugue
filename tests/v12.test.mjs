@@ -3,14 +3,19 @@
  * Verifies the dec28 harsh-judge audit fix list:
  * - P1-1: demo video URL parity (https://youtu.be/SKWR8u6oNAc in README
  *   and DEVPOST pack, zero stale YouTube IDs anywhere in the repo).
+ * - P1-2: deterministic rule-based parallel-perfect avoidance in
+ *   composeFugalScore (sonifier.js) produces ZERO parallel perfect
+ *   fifths/octaves across all 6 default presets while keeping all notes
+ *   in scale, tonic answer at P5 (+7 semitones), staggered entries
+ *   0/2/4/6, and valid MIDI headers.
  * - P1-3: Counterpoint Audit (audit.js) and Voice Leading Inspector
  *   (voiceleading.js) share one detection helper (counterpoint.js) and
  *   report identical parallel-perfect findings on all 6 presets.
- * - P1-2/P2-6: honest music-theory copy (algorithmic exposition
- *   disclosure, flagged parallel octaves, onset-aligned consonance).
  * - P2-5: ADSR release ramp spans exactly `release` seconds and ends at
  *   the notated end (computeAdsrTimes unit tests plus playNote wiring).
- * - SW chromafugue-v14-static parity and preset fingerprint / MIDI
+ * - P2-6: measured telemetry parity (consonance 52/76/85/92/83/97,
+ *   zero parallel perfects) across tests, README, and DEVPOST pack.
+ * - SW chromafugue-v15-static parity and preset fingerprint / MIDI
  *   byte-count invariance (all 6 presets, byte-identical with v11).
  */
 
@@ -22,9 +27,9 @@ import { fileURLToPath } from 'node:url';
 
 import { PRESETS } from '../src/engine/presets.js';
 import { generateArtwork } from '../src/engine/generators.js';
-import { sonify } from '../src/engine/sonifier.js';
+import { sonify, SCALES, isNoteInScale, transposeDiatonic } from '../src/engine/sonifier.js';
 import { computeTelemetry } from '../src/engine/harmony.js';
-import { buildMidi } from '../src/engine/export.js';
+import { buildMidi, parseMidiHeader } from '../src/engine/export.js';
 import { auditParallelPerfect, computeCounterpointAudit } from '../src/engine/audit.js';
 import { buildVoiceLeadingModel } from '../src/engine/voiceleading.js';
 import {
@@ -165,14 +170,15 @@ test('v12: counterpoint.js exports the shared detection API', () => {
 // P1-3: cross-module agreement on all 6 presets
 // ---------------------------------------------------------------------------
 
-// Pin the honest expected findings: three presets contain one real
-// parallel octave each (pad-melody), the other three are clean.
+// P1-2: the rule-based avoidance pass in composeFugalScore eliminates
+// all parallel perfect fifths and octaves. Every preset must verify at
+// zero parallel perfects on both analysis panels.
 const EXPECTED_PARALLELS = {
-  'cathedral-fugue': { fifths: 0, octaves: 1 },
+  'cathedral-fugue': { fifths: 0, octaves: 0 },
   'coral-reef-pulse': { fifths: 0, octaves: 0 },
-  'kyoto-ink-etude': { fifths: 0, octaves: 1 },
+  'kyoto-ink-etude': { fifths: 0, octaves: 0 },
   'celestial-waltz': { fifths: 0, octaves: 0 },
-  'aurora-nocturne': { fifths: 0, octaves: 1 },
+  'aurora-nocturne': { fifths: 0, octaves: 0 },
   'bauhaus-canon': { fifths: 0, octaves: 0 },
 };
 
@@ -373,19 +379,134 @@ test('v12: playNote schedules its envelope from the shared ADSR helper', () => {
 });
 
 // ---------------------------------------------------------------------------
-// P1-2 / P2-6: honest music-theory copy
+// P1-2: rule-based parallel-perfect avoidance in composeFugalScore
 // ---------------------------------------------------------------------------
 
-test('v12: README discloses the algorithmic exposition and flagged parallel octaves', () => {
+test('v12: sonifier.js imports the shared sampling helper for avoidance', () => {
+  const src = readProjectFile('src/engine/sonifier.js');
+  assert.ok(
+    src.includes("from './counterpoint.js'"),
+    'sonifier.js must import from counterpoint.js'
+  );
+  assert.ok(
+    src.includes('samplePerfectIntervalTransitions'),
+    'sonifier.js must call the shared sampling helper'
+  );
+  assert.ok(
+    src.includes('avoidParallelPerfects'),
+    'sonifier.js must define the avoidance pass'
+  );
+});
+
+test('v12: composeFugalScore calls avoidParallelPerfects before sorting', () => {
+  const src = readProjectFile('src/engine/sonifier.js');
+  const fnStart = src.indexOf('export function composeFugalScore');
+  assert.notEqual(fnStart, -1, 'composeFugalScore must exist');
+  const fnBody = src.slice(fnStart);
+  const avoidIdx = fnBody.indexOf('avoidParallelPerfects(notes');
+  const sortIdx = fnBody.indexOf('notes.sort(');
+  assert.ok(avoidIdx !== -1, 'composeFugalScore must call avoidParallelPerfects');
+  assert.ok(sortIdx !== -1, 'composeFugalScore must sort notes');
+  assert.ok(avoidIdx < sortIdx, 'avoidance must run before sorting');
+});
+
+test('v12: P1-2 all 6 presets have ZERO parallel perfects via audit.js', () => {
+  for (const preset of PRESETS) {
+    const { score } = makePresetScore(preset);
+    const audit = auditParallelPerfect(score.notes);
+    assert.equal(audit.parallelFifths, 0, `${preset.id} must have 0 parallel fifths`);
+    assert.equal(audit.parallelOctaves, 0, `${preset.id} must have 0 parallel octaves`);
+    assert.equal(audit.total, 0, `${preset.id} must have 0 total parallel perfects`);
+    assert.deepEqual(audit.details, [], `${preset.id} must have no parallel details`);
+  }
+});
+
+test('v12: P1-2 all 6 presets have ZERO parallel perfects via voiceleading.js', () => {
+  for (const preset of PRESETS) {
+    const { score } = makePresetScore(preset);
+    const vl = buildVoiceLeadingModel(score);
+    assert.equal(vl.totalParallelPerfect, 0, `${preset.id} VL must have 0 parallel perfects`);
+  }
+});
+
+test('v12: P1-2 avoidance preserves all notes in scale', () => {
+  for (const preset of PRESETS) {
+    const { score } = makePresetScore(preset);
+    const scale = SCALES[preset.scaleName];
+    for (const n of score.notes) {
+      assert.ok(
+        isNoteInScale(n.midi, scale, preset.rootMidi),
+        `${preset.id} note ${n.midi} in ${n.voice} must be in scale`
+      );
+    }
+  }
+});
+
+test('v12: P1-2 avoidance preserves tonic answer at exact P5 (+7 semitones)', () => {
+  for (const preset of PRESETS) {
+    const scale = SCALES[preset.scaleName];
+    const answerDegrees = scale.length === 5 ? 3 : 4;
+    const answered = transposeDiatonic(preset.rootMidi, scale, preset.rootMidi, answerDegrees);
+    assert.equal(
+      answered - preset.rootMidi,
+      7,
+      `${preset.id} tonic answer must be exactly 7 semitones`
+    );
+  }
+});
+
+test('v12: P1-2 avoidance preserves staggered entries 0/2/4/6', () => {
+  for (const preset of PRESETS) {
+    const { score } = makePresetScore(preset);
+    assert.deepEqual(
+      score.fugue.entries,
+      { melody: 0, pad: 2, bass: 4, bell: 6 },
+      `${preset.id} entries must be staggered 0/2/4/6`
+    );
+  }
+});
+
+test('v12: P1-2 avoidance preserves valid MIDI headers', () => {
+  for (const preset of PRESETS) {
+    const { score } = makePresetScore(preset);
+    const midi = buildMidi(score.notes, { tempo: preset.tempo });
+    const header = parseMidiHeader(midi);
+    assert.equal(header.valid, true, `${preset.id} MIDI header must be valid`);
+    assert.equal(header.format, 0, `${preset.id} MIDI format must be 0`);
+    assert.equal(header.tracks, 1, `${preset.id} MIDI must have 1 track`);
+  }
+});
+
+test('v12: P1-2 avoidance is deterministic (same input, same output)', () => {
+  for (const preset of PRESETS) {
+    const a = makePresetScore(preset);
+    const b = makePresetScore(preset);
+    assert.deepEqual(
+      a.score.notes.map((n) => `${n.voice}:${n.midi}:${n.startBeat}:${n.durationBeats}`),
+      b.score.notes.map((n) => `${n.voice}:${n.midi}:${n.startBeat}:${n.durationBeats}`),
+      `${preset.id} score must be deterministic`
+    );
+  }
+});
+
+// ---------------------------------------------------------------------------
+// P2-6: docs reflect zero parallel perfects and updated consonance values
+// ---------------------------------------------------------------------------
+
+test('v12: README documents zero parallel perfects and the avoidance pass', () => {
   const readme = readProjectFile('README.md');
   assert.ok(readme.includes('algorithmic'), 'README must describe the exposition as algorithmic');
   assert.ok(
-    readme.includes('parallel octaves'),
-    'README must disclose the flagged parallel octaves'
+    readme.includes('zero parallel perfect'),
+    'README must state zero parallel perfects'
   );
   assert.ok(
     !readme.includes('genuine fugal exposition'),
     'README must not claim a genuine fugal exposition'
+  );
+  assert.ok(
+    !readme.includes('flagged parallel octaves'),
+    'README must not reference flagged parallel octaves (they are eliminated)'
   );
 });
 
@@ -397,40 +518,56 @@ test('v12: README documents the onset-aligned consonance metric', () => {
   );
 });
 
-test('v12: DEVPOST pack discloses the algorithmic exposition and flagged parallel octaves', () => {
+test('v12: DEVPOST pack documents zero parallel perfects and updated consonance', () => {
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
   assert.ok(devpost.includes('algorithmic'), 'DEVPOST must describe the exposition as algorithmic');
   assert.ok(
-    devpost.includes('parallel octaves'),
-    'DEVPOST must disclose the flagged parallel octaves'
+    devpost.includes('zero parallel perfect'),
+    'DEVPOST must state zero parallel perfects'
   );
   assert.ok(
     /onset-aligned/i.test(devpost),
     'DEVPOST must explain that consonance is onset-aligned'
   );
+  assert.ok(
+    devpost.includes('52%'),
+    'DEVPOST must show updated Cathedral consonance 52%'
+  );
+  assert.ok(
+    devpost.includes('83%'),
+    'DEVPOST must show updated Aurora consonance 83%'
+  );
+  assert.ok(
+    !devpost.includes('flagged parallel octaves'),
+    'DEVPOST must not reference flagged parallel octaves (they are eliminated)'
+  );
 });
 
-test('v12: index.html carries the honest counterpoint audit note', () => {
+test('v12: index.html audit note reflects zero parallel perfects', () => {
   const html = readProjectFile('index.html');
   assert.ok(html.includes('audit-note'), 'index.html must have the audit note element');
   assert.ok(
-    html.includes('parallel octaves'),
-    'the audit note must disclose the flagged parallel octaves'
+    html.includes('zero parallel'),
+    'the audit note must state zero parallel perfects'
+  );
+  assert.ok(
+    !html.includes('contain parallel octaves'),
+    'the audit note must not claim presets contain parallel octaves'
   );
 });
 
 // ---------------------------------------------------------------------------
-// SW chromafugue-v14-static parity
+// SW chromafugue-v15-static parity
 // ---------------------------------------------------------------------------
 
-test('v12: sw.js cache name is chromafugue-v14-static', () => {
+test('v12: sw.js cache name is chromafugue-v15-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v14-static'"), 'sw.js must use the v14 cache name');
+  assert.ok(sw.includes("'chromafugue-v15-static'"), 'sw.js must use the v15 cache name');
 });
 
-test('v12: sw.js does not reference the old v13 cache name', () => {
+test('v12: sw.js does not reference the old v14 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v13-static'), 'sw.js must not reference v13');
+  assert.ok(!sw.includes('chromafugue-v14-static'), 'sw.js must not reference v14');
 });
 
 test('v12: sw.js precaches the new shared modules', () => {
@@ -447,19 +584,19 @@ test('v12: sw.js precache list keeps all 21 entries', () => {
   assert.equal(entries.length, 21, 'precache list must keep all 21 entries');
 });
 
-test('v12: check.mjs asserts the chromafugue-v14 cache prefix', () => {
+test('v12: check.mjs asserts the chromafugue-v15 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v14'), 'check.mjs must validate the v14 prefix');
+  assert.ok(check.includes('chromafugue-v15'), 'check.mjs must validate the v15 prefix');
 });
 
-test('v12: README and DEVPOST reference the v14 cache name with no stale names', () => {
+test('v12: README and DEVPOST reference the v15 cache name with no stale names', () => {
   const readme = readProjectFile('README.md');
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
-  assert.ok(readme.includes('chromafugue-v14-static'), 'README must reference the v14 cache');
-  assert.ok(devpost.includes('chromafugue-v14-static'), 'DEVPOST must reference the v14 cache');
+  assert.ok(readme.includes('chromafugue-v15-static'), 'README must reference the v15 cache');
+  assert.ok(devpost.includes('chromafugue-v15-static'), 'DEVPOST must reference the v15 cache');
   for (const [name, content] of [['README', readme], ['DEVPOST', devpost]]) {
     for (const m of content.matchAll(/chromafugue-v\d+-static/g)) {
-      assert.equal(m[0], 'chromafugue-v14-static', `${name} mentions stale cache ${m[0]}`);
+      assert.equal(m[0], 'chromafugue-v15-static', `${name} mentions stale cache ${m[0]}`);
     }
   }
 });

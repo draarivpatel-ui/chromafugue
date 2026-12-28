@@ -12,7 +12,7 @@
  *   DynamicsCompressorNode limiter wired before the destination; worst-case
  *   4-voice + delay peak verified to stay below 0 dBFS after limiting.
  * - P2-2: auditionBeat guarded against layering notes during active playback.
- * - SW chromafugue-v14-static parity and preset fingerprint / MIDI byte-count
+ * - SW chromafugue-v15-static parity and preset fingerprint / MIDI byte-count
  *   invariance (all 6 presets, byte-identical with v10).
  */
 
@@ -436,22 +436,22 @@ test('v11: DEVPOST submission pack states the deadline with timezone', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Service worker chromafugue-v14-static parity
+// Service worker chromafugue-v15-static parity
 // ---------------------------------------------------------------------------
 
-test('v11: sw.js cache name is chromafugue-v14-static', () => {
+test('v11: sw.js cache name is chromafugue-v15-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v14-static'"), 'sw.js must use the v14 cache name');
+  assert.ok(sw.includes("'chromafugue-v15-static'"), 'sw.js must use the v15 cache name');
 });
 
-test('v11: sw.js does not reference the old v13 cache name', () => {
+test('v11: sw.js does not reference the old v14 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v13-static'), 'sw.js must not reference v13');
+  assert.ok(!sw.includes('chromafugue-v14-static'), 'sw.js must not reference v14');
 });
 
-test('v11: check.mjs asserts the chromafugue-v14 cache prefix', () => {
+test('v11: check.mjs asserts the chromafugue-v15 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v14'), 'check.mjs must validate the v14 prefix');
+  assert.ok(check.includes('chromafugue-v15'), 'check.mjs must validate the v15 prefix');
 });
 
 test('v11: sw.js still precaches all 21 shell and engine files', () => {
@@ -462,11 +462,11 @@ test('v11: sw.js still precaches all 21 shell and engine files', () => {
   assert.equal(entries.length, 21, 'precache list must keep all 21 entries');
 });
 
-test('v11: README and DEVPOST pack reference the v14 cache name', () => {
+test('v11: README and DEVPOST pack reference the v15 cache name', () => {
   const readme = readProjectFile('README.md');
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
-  assert.ok(readme.includes('chromafugue-v14-static'), 'README must reference v14 cache');
-  assert.ok(devpost.includes('chromafugue-v14-static'), 'DEVPOST must reference v14 cache');
+  assert.ok(readme.includes('chromafugue-v15-static'), 'README must reference v15 cache');
+  assert.ok(devpost.includes('chromafugue-v15-static'), 'DEVPOST must reference v15 cache');
 });
 
 // ---------------------------------------------------------------------------

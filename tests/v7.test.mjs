@@ -2,7 +2,7 @@
  * ChromaFugue v7 tests.
  * Verifies: 4-voice mute/solo mixer state machine, live counterpoint audit
  * math (consonance %, parallel 5th/8ve detection, range spans, pitch-class
- * count), safe-DOM construction, chromafugue-v14-static SW parity, and
+ * count), safe-DOM construction, chromafugue-v15-static SW parity, and
  * preset-hash / MIDI byte-count / consonance invariance (all 6 presets).
  */
 
@@ -70,11 +70,11 @@ const EXPECTED_MIDI_BYTES = {
 };
 
 const EXPECTED_CONSONANCE = {
-  'cathedral-fugue': 59,
+  'cathedral-fugue': 52,
   'coral-reef-pulse': 76,
   'kyoto-ink-etude': 85,
   'celestial-waltz': 92,
-  'aurora-nocturne': 79,
+  'aurora-nocturne': 83,
   'bauhaus-canon': 97,
 };
 
@@ -654,17 +654,17 @@ for (const preset of PRESETS) {
 }
 
 // ---------------------------------------------------------------------------
-// SW v14 parity
+// SW v15 parity
 // ---------------------------------------------------------------------------
 
-test('v7: sw.js cache name is chromafugue-v14-static', () => {
+test('v7: sw.js cache name is chromafugue-v15-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v14-static'"), 'sw.js must use v14 cache name');
+  assert.ok(sw.includes("'chromafugue-v15-static'"), 'sw.js must use v15 cache name');
 });
 
-test('v7: sw.js does not reference old v13 cache name', () => {
+test('v7: sw.js does not reference old v14 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v13-static'), 'sw.js must not reference v13');
+  assert.ok(!sw.includes('chromafugue-v14-static'), 'sw.js must not reference v14');
 });
 
 test('v7: sw.js precaches mixer.js', () => {
@@ -692,9 +692,9 @@ test('v7: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v7: check.mjs asserts chromafugue-v14 cache prefix', () => {
+test('v7: check.mjs asserts chromafugue-v15 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v14'), 'check.mjs must validate v14 prefix');
+  assert.ok(check.includes('chromafugue-v15'), 'check.mjs must validate v15 prefix');
 });
 
 // ---------------------------------------------------------------------------

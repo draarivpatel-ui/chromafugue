@@ -43,7 +43,7 @@ The sonifier defaults to a deterministic algorithmic four-voice fugal exposition
 
 The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semitone perfect fifth (+4 scale degrees in 7-note scales, +3 in 5-note scales), while individual subject notes move by scale degrees within the active scale, so their semitone intervals vary (standard tonal-answer practice). Voice entry offsets (0, 2, 4, 6 beats), the exact tonic fifth, and in-scale membership are verified by unit tests.
 
-Honest counterpoint disclosure: the exposition is algorithmic, not rule-checked species counterpoint. The generative countersubject can move in parallel with the answer, and three of the six presets (Cathedral Stained Glass Fugue, Kyoto Ink Botanical Etude, Aurora Labyrinth Nocturne) contain real parallel octaves between the pad and melody voices. The live Counterpoint Audit and Voice Leading Inspector detect and flag these parallels instead of claiming perfection. Both panels consume the same detection helper (src/engine/counterpoint.js) on a shared integer beat grid, so their parallel-perfect counts always agree.
+Counterpoint guarantee: a deterministic rule-based avoidance pass (in composeFugalScore) nudges generative countersubject and free-counterpoint notes by scale degrees until zero parallel perfect fifths or octaves remain on the shared integer beat grid. The subject, tonal answer, and octave-displaced entries are never altered. All 6 default presets verify at zero parallel perfects. The live Counterpoint Audit and Voice Leading Inspector both consume the same detection helper (src/engine/counterpoint.js) on a shared integer beat grid, so their parallel-perfect counts always agree at zero.
 
 ### Aesthetics Telemetry
 
@@ -77,7 +77,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 
 ### 4-Voice Mute/Solo Mixer + Live Counterpoint Audit
 
-Per-voice mute and solo toggles (SATB labels: Soprano, Alto, Tenor, Bass) with a live counterpoint audit readout showing consonance percentage, parallel fifth/octave counts, voice range spans, and unique pitch-class count. The audit samples the shared integer beat grid and reports real parallel fifth/octave counts, including the flagged parallel octaves in the Cathedral, Kyoto, and Aurora presets. Mixer state respects playback and audit but never alters the canonical score or MIDI export.
+Per-voice mute and solo toggles (SATB labels: Soprano, Alto, Tenor, Bass) with a live counterpoint audit readout showing consonance percentage, parallel fifth/octave counts, voice range spans, and unique pitch-class count. The audit samples the shared integer beat grid and reports real parallel fifth/octave counts (zero across all 6 default presets thanks to the rule-based avoidance pass). Mixer state respects playback and audit but never alters the canonical score or MIDI export.
 
 ### Interactive Tonnetz / Pitch-Class Harmonic Orbit
 
@@ -128,7 +128,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v14-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v15-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -150,7 +150,7 @@ src/
     voiceleading.js     Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
-tests/                  1206 deterministic Node unit tests
+tests/                  1215 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -160,7 +160,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1206 tests)
+# Run tests (1215 tests)
 npm test
 
 # Run static checks
@@ -171,13 +171,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1206 unit tests and `npm run check` runs 221 static checks (0 errors, 0 warnings).
+`npm test` runs 1215 unit tests and `npm run check` runs 221 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1206 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1215 unit tests.
 
 ## Browser Support
 
