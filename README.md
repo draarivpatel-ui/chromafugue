@@ -8,7 +8,7 @@ Live at: https://aariv.xyz/chromafugue/
 
 Repo: https://github.com/draarivpatel-ui/chromafugue
 
-Demo video: https://youtu.be/iLLq2extB-I
+Demo video: https://youtu.be/SKWR8u6oNAc
 
 Devpost: https://innovart2027.devpost.com/
 
@@ -33,7 +33,7 @@ Devpost: https://innovart2027.devpost.com/
 
 ### Fugal Imitative Counterpoint (default ON)
 
-The sonifier defaults to a genuine fugal exposition rather than parallel voice mapping:
+The sonifier defaults to a deterministic algorithmic four-voice fugal exposition rather than parallel voice mapping:
 
 - **Subject**: extracted from the artwork's dominant visual contour (Voice 1, melody, beats 0-3)
 - **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a perfect fifth. The tonic moves an exact 7 semitones (+4 scale degrees in 7-note scales, +3 in 5-note scales); individual notes follow diatonic (tonal) transposition within the active scale, preserving scale membership.
@@ -43,13 +43,15 @@ The sonifier defaults to a genuine fugal exposition rather than parallel voice m
 
 The answer is a diatonic (tonal) transposition: the tonic moves an exact 7-semitone perfect fifth (+4 scale degrees in 7-note scales, +3 in 5-note scales), while individual subject notes move by scale degrees within the active scale, so their semitone intervals vary (standard tonal-answer practice). Voice entry offsets (0, 2, 4, 6 beats), the exact tonic fifth, and in-scale membership are verified by unit tests.
 
+Honest counterpoint disclosure: the exposition is algorithmic, not rule-checked species counterpoint. The generative countersubject can move in parallel with the answer, and three of the six presets (Cathedral Stained Glass Fugue, Kyoto Ink Botanical Etude, Aurora Labyrinth Nocturne) contain real parallel octaves between the pad and melody voices. The live Counterpoint Audit and Voice Leading Inspector detect and flag these parallels instead of claiming perfection. Both panels consume the same detection helper (src/engine/counterpoint.js) on a shared integer beat grid, so their parallel-perfect counts always agree.
+
 ### Aesthetics Telemetry
 
 - **Shannon Color Entropy** (bits): measures color diversity
 - **Palette Harmony Score** (0-100): detects complementary, triadic, analogous, split-complementary relationships
 - **Symmetry Index** (0-100): bilateral (mirror) and radial (point-reflection) symmetry
 - **Rule-of-Thirds Balance** (0-100): visual weight distribution
-- **Harmonic Consonance Ratio** (%): fraction of simultaneous note pairs forming consonant intervals
+- **Harmonic Consonance Ratio** (%): fraction of simultaneous note pairs forming consonant intervals. Onset-aligned: notes are grouped by start beat at half-beat resolution, so a pair is counted when both notes begin on the same beat slice, not for every overlapping sustain
 - **FNV-1a Fingerprint**: 32-bit hash proving exact seeded reproducibility
 
 ### Six Curated Presets
@@ -75,7 +77,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 
 ### 4-Voice Mute/Solo Mixer + Live Counterpoint Audit
 
-Per-voice mute and solo toggles (SATB labels: Soprano, Alto, Tenor, Bass) with a live counterpoint audit readout showing consonance percentage, parallel fifth/octave counts, voice range spans, and unique pitch-class count. Mixer state respects playback and audit but never alters the canonical score or MIDI export.
+Per-voice mute and solo toggles (SATB labels: Soprano, Alto, Tenor, Bass) with a live counterpoint audit readout showing consonance percentage, parallel fifth/octave counts, voice range spans, and unique pitch-class count. The audit samples the shared integer beat grid and reports real parallel fifth/octave counts, including the flagged parallel octaves in the Cathedral, Kyoto, and Aurora presets. Mixer state respects playback and audit but never alters the canonical score or MIDI export.
 
 ### Interactive Tonnetz / Pitch-Class Harmonic Orbit
 
@@ -103,7 +105,7 @@ A toggleable motion overlay on the score strip that visualizes how each SATB voi
 - **Parallel** (red): both voices move in the same direction by the same interval, with automatic detection of parallel perfect fifths and octaves
 - **Static** (gray, dashed): both voices hold the same pitch
 
-The inspector computes a counterpoint quality score (0-100) weighting contrary and oblique motion positively and parallel motion negatively, detects cadence resolutions where dissonance resolves to consonance at barlines, and shows a per-transition readout plus an overall summary. The overlay respects the SATB mixer (muted voices show no motion lines), syncs with the live playhead, and is built with safe DOM APIs. Toggle it with the Voice Leading button in the score strip header.
+The inspector computes a counterpoint quality score (0-100) weighting contrary and oblique motion positively and parallel motion negatively, detects cadence resolutions where dissonance resolves to consonance at barlines, and shows a per-transition readout plus an overall summary. Its parallel-perfect detection shares the single helper in src/engine/counterpoint.js with the Counterpoint Audit, so both panels report identical counts on every preset. The overlay respects the SATB mixer (muted voices show no motion lines), syncs with the live playhead, and is built with safe DOM APIs. Toggle it with the Voice Leading button in the score strip header.
 
 ### Exhibition Plate SVG Export
 
@@ -126,7 +128,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v13-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v14-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -146,7 +148,9 @@ src/
     playhead.js         Live SATB playhead sync: beat resolution, mixer-aware pitch-class illumination, scrubber model
     exhibition.js       Exhibition plate SVG export: pure-ASCII museum-grade plate builder
     voiceleading.js     Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
-tests/                  1159 deterministic Node unit tests
+    counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
+    envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
+tests/                  1206 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -156,7 +160,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1159 tests)
+# Run tests (1206 tests)
 npm test
 
 # Run static checks
@@ -167,13 +171,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1159 unit tests and `npm run check` runs 205 static checks (0 errors, 0 warnings).
+`npm test` runs 1206 unit tests and `npm run check` runs 221 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1159 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1206 unit tests.
 
 ## Browser Support
 

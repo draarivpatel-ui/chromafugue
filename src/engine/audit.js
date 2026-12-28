@@ -5,14 +5,23 @@
  *
  * Metrics:
  *   - Consonance ratio (%): fraction of simultaneous note pairs forming
- *     consonant intervals (unison, 3rd, 4th, 5th, 6th, octave)
+ *     consonant intervals (unison, 3rd, 4th, 5th, 6th, octave).
+ *     Onset-aligned: notes are grouped by start beat (half-beat
+ *     resolution), so a pair is counted when both notes begin on the
+ *     same beat slice, not for every overlapping sustain.
  *   - Parallel fifth/octave count: consecutive perfect fifths or octaves
- *     between the same voice pair moving in the same direction
+ *     between the same voice pair moving in the same direction.
+ *     Detected on the shared integer beat grid via the single shared
+ *     helper in counterpoint.js, which the Voice Leading Inspector
+ *     (voiceleading.js) also consumes, so both panels always report
+ *     identical parallel-perfect findings for the same score.
  *   - Voice range span (semitones): per-voice min-to-max MIDI span
  *   - Unique pitch-class count: distinct pitch classes (0-11) used
  *
  * Zero dependencies. Fully deterministic. No DOM access.
  */
+
+import { samplePerfectIntervalTransitions } from './counterpoint.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -20,9 +29,6 @@
 
 /** Consonant interval classes (semitones mod 12). */
 const CONSONANT_INTERVALS = new Set([0, 3, 4, 5, 7, 8, 9]);
-
-/** Perfect consonances that must not be approached in parallel. */
-const PERFECT_INTERVALS = new Set([0, 7]); // unison/octave (0), perfect fifth (7)
 
 /** Voice ids in low-to-high order for pair analysis. */
 const VOICE_ORDER = ['bass', 'pad', 'melody', 'bell'];
@@ -46,24 +52,6 @@ function groupByBeat(notes) {
   return byBeat;
 }
 
-/**
- * Get the sounding notes per voice at a given beat slice.
- * A note sounds at beat b if startBeat <= b < startBeat + durationBeats.
- * @param {Array} notes
- * @param {number} beat
- * @returns {Record<string, number[]>} voiceId -> array of MIDI notes sounding
- */
-function soundingByVoice(notes, beat) {
-  const result = {};
-  for (const n of notes) {
-    if (n.startBeat <= beat && beat < n.startBeat + n.durationBeats) {
-      if (!result[n.voice]) result[n.voice] = [];
-      result[n.voice].push(n.midi);
-    }
-  }
-  return result;
-}
-
 // ---------------------------------------------------------------------------
 // Consonance ratio
 // ---------------------------------------------------------------------------
@@ -72,6 +60,8 @@ function soundingByVoice(notes, beat) {
  * Compute the consonance ratio (%) of a note set.
  * Measures what fraction of simultaneous note pairs form consonant intervals.
  * Uses half-beat resolution grouping, same as the telemetry consonance metric.
+ * Onset-aligned: a pair is counted when both notes begin on the same beat
+ * slice, not for every overlapping sustain across different start beats.
  *
  * @param {Array} notes - note events with { midi, startBeat, durationBeats }
  * @returns {number} 0-100 integer percentage
@@ -107,7 +97,12 @@ export function auditConsonanceRatio(notes) {
  * Count parallel perfect fifths and octaves between voice pairs.
  * A parallel perfect interval occurs when two voices form a perfect fifth
  * (7 semitones mod 12) or octave/unison (0 semitones mod 12) at two
- * consecutive beat slices AND both voices move in the same direction.
+ * consecutive integer beat slices AND both voices move in the same direction.
+ *
+ * Detection runs on the shared integer beat grid via
+ * samplePerfectIntervalTransitions (counterpoint.js), the same helper the
+ * Voice Leading Inspector consumes, so this panel and the Voice Leading
+ * Inspector always report identical parallel-perfect findings.
  *
  * @param {Array} notes - note events with { voice, midi, startBeat, durationBeats }
  * @returns {{ parallelFifths: number, parallelOctaves: number, total: number, details: Array }}
@@ -117,68 +112,22 @@ export function auditParallelPerfect(notes) {
     return { parallelFifths: 0, parallelOctaves: 0, total: 0, details: [] };
   }
 
-  // Collect all distinct beat boundaries where the sounding set can change.
-  const beatSet = new Set();
-  for (const n of notes) {
-    beatSet.add(n.startBeat);
-    beatSet.add(n.startBeat + n.durationBeats);
-  }
-  const beats = [...beatSet].sort((a, b) => a - b);
+  const transitions = samplePerfectIntervalTransitions(notes);
 
-  // For each consecutive pair of beat slices, check each voice pair.
   let parallelFifths = 0;
   let parallelOctaves = 0;
   const details = [];
 
-  for (let bi = 0; bi < beats.length - 1; bi++) {
-    const t0 = beats[bi];
-    const t1 = beats[bi + 1];
-    // Sample just after each boundary to get the sounding set in that slice.
-    const slice0 = soundingByVoice(notes, t0 + 0.001);
-    const slice1 = soundingByVoice(notes, t1 + 0.001);
-
-    for (let vi = 0; vi < VOICE_ORDER.length; vi++) {
-      for (let vj = vi + 1; vj < VOICE_ORDER.length; vj++) {
-        const vLow = VOICE_ORDER[vi];
-        const vHigh = VOICE_ORDER[vj];
-        const low0 = slice0[vLow];
-        const high0 = slice0[vHigh];
-        const low1 = slice1[vLow];
-        const high1 = slice1[vHigh];
-        if (!low0 || !high0 || !low1 || !high1) continue;
-        if (low0.length === 0 || high0.length === 0 || low1.length === 0 || high1.length === 0) continue;
-
-        // Use the first (lowest) note per voice for interval analysis.
-        const l0 = Math.min(...low0);
-        const h0 = Math.min(...high0);
-        const l1 = Math.min(...low1);
-        const h1 = Math.min(...high1);
-
-        const interval0 = Math.abs(h0 - l0) % 12;
-        const interval1 = Math.abs(h1 - l1) % 12;
-
-        // Both slices must form the same perfect interval class.
-        const isFifth0 = interval0 === 7;
-        const isFifth1 = interval1 === 7;
-        const isOctave0 = interval0 === 0;
-        const isOctave1 = interval1 === 0;
-
-        if (!(isFifth0 && isFifth1) && !(isOctave0 && isOctave1)) continue;
-
-        // Check similar motion: both voices move in the same direction.
-        const lowMotion = Math.sign(l1 - l0);
-        const highMotion = Math.sign(h1 - h0);
-        if (lowMotion === 0 || highMotion === 0) continue; // oblique/static, not parallel
-        if (lowMotion !== highMotion) continue; // contrary motion, not parallel
-
-        const pairKey = `${vLow}-${vHigh}`;
-        if (isFifth0 && isFifth1) {
-          parallelFifths++;
-          details.push({ type: 'fifth', pair: pairKey, fromBeat: t0, toBeat: t1 });
-        } else {
-          parallelOctaves++;
-          details.push({ type: 'octave', pair: pairKey, fromBeat: t0, toBeat: t1 });
-        }
+  for (const t of transitions) {
+    for (const p of t.pairs) {
+      if (!p.isParallelPerfect) continue;
+      const pairKey = `${p.voiceA}-${p.voiceB}`;
+      if (p.perfectType === 'fifth') {
+        parallelFifths++;
+        details.push({ type: 'fifth', pair: pairKey, fromBeat: t.fromBeat, toBeat: t.toBeat });
+      } else {
+        parallelOctaves++;
+        details.push({ type: 'octave', pair: pairKey, fromBeat: t.fromBeat, toBeat: t.toBeat });
       }
     }
   }

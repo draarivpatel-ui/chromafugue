@@ -42,6 +42,9 @@ import {
   formatAuditReadout,
 } from './engine/audit.js';
 import {
+  computeAdsrTimes,
+} from './engine/envelope.js';
+import {
   FILTER_CATEGORIES,
   INTERVAL_CATEGORIES,
   buildTonnetzModel,
@@ -1612,6 +1615,14 @@ function playNote(ctx, destination, note, startTime, beatDuration) {
   const velocity = note.velocity / 127;
   const voice = VOICES[note.voice];
 
+  // ADSR envelope timing from the shared pure helper: the release ramp
+  // spans exactly `release` seconds and ends at the notated end for
+  // full-length notes (it previously ramped for twice the release time
+  // and ended past the notated end, making bell tones ring twice as long).
+  const attack = note.voice === 'pad' ? 0.08 : 0.01;
+  const release = note.voice === 'bell' ? 0.8 : note.voice === 'pad' ? 0.5 : 0.15;
+  const env = computeAdsrTimes(duration, attack, release);
+
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   const filter = ctx.createBiquadFilter();
@@ -1630,7 +1641,7 @@ function playNote(ctx, destination, note, startTime, beatDuration) {
     osc.type = 'sine';
     osc.frequency.value = freq;
     modulator.start(startTime);
-    modulator.stop(startTime + duration + 0.5);
+    modulator.stop(startTime + env.releaseEnd + 0.5);
     state.scheduledSources.push(modulator);
   } else if (voice.waveform === 'triangle') {
     osc.type = 'triangle';
@@ -1642,19 +1653,18 @@ function playNote(ctx, destination, note, startTime, beatDuration) {
   }
 
   // ADSR envelope
-  const attack = note.voice === 'pad' ? 0.08 : 0.01;
-  const release = note.voice === 'bell' ? 0.8 : note.voice === 'pad' ? 0.5 : 0.15;
+  const peak = velocity * VOICE_PEAK_GAIN;
   gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(velocity * VOICE_PEAK_GAIN, startTime + attack);
-  gain.gain.setValueAtTime(velocity * VOICE_PEAK_GAIN, startTime + Math.max(attack, duration - release));
-  gain.gain.linearRampToValueAtTime(0, startTime + duration + release);
+  gain.gain.linearRampToValueAtTime(peak, startTime + env.attackEnd);
+  gain.gain.setValueAtTime(peak, startTime + env.releaseStart);
+  gain.gain.linearRampToValueAtTime(0, startTime + env.releaseEnd);
 
   osc.connect(filter);
   filter.connect(gain);
   gain.connect(destination);
 
   osc.start(startTime);
-  osc.stop(startTime + duration + release + 0.1);
+  osc.stop(startTime + env.releaseEnd + 0.1);
   state.scheduledSources.push(osc);
 }
 

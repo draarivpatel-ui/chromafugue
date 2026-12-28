@@ -2,7 +2,7 @@
  * ChromaFugue v10 tests.
  * Verifies: Counterpoint Voice Leading Inspector module (motion classification,
  * voice leading analysis, model building, SVG overlay, readout formatting),
- * safe-DOM construction, chromafugue-v13-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v14-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -846,17 +846,17 @@ for (const preset of PRESETS) {
 }
 
 // ---------------------------------------------------------------------------
-// SW v13 parity
+// SW v14 parity
 // ---------------------------------------------------------------------------
 
-test('v10: sw.js cache name is chromafugue-v13-static', () => {
+test('v10: sw.js cache name is chromafugue-v14-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v13-static'"), 'sw.js must use v13 cache name');
+  assert.ok(sw.includes("'chromafugue-v14-static'"), 'sw.js must use v14 cache name');
 });
 
-test('v10: sw.js does not reference old v12 cache name', () => {
+test('v10: sw.js does not reference old v13 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v12-static'), 'sw.js must not reference v12');
+  assert.ok(!sw.includes('chromafugue-v13-static'), 'sw.js must not reference v13');
 });
 
 test('v10: sw.js precaches voiceleading.js', () => {
@@ -879,9 +879,9 @@ test('v10: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v10: check.mjs asserts chromafugue-v13 cache prefix', () => {
+test('v10: check.mjs asserts chromafugue-v14 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v13'), 'check.mjs must validate v13 prefix');
+  assert.ok(check.includes('chromafugue-v14'), 'check.mjs must validate v14 prefix');
 });
 
 // ---------------------------------------------------------------------------

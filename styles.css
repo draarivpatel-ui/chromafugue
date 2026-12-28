@@ -904,6 +904,13 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   word-break: break-word;
 }
 
+.audit-note {
+  margin: 6px 2px 0;
+  font-size: 0.65rem;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+
 /* Dimmed score strip lanes (muted voices) */
 .score-strip .lane-dimmed {
   opacity: 0.15;

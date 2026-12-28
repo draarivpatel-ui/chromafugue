@@ -7,6 +7,11 @@
  * score. Builds a structured model for SVG overlay rendering on the
  * score strip and a text readout for the inspector panel.
  *
+ * Parallel-perfect and hidden-perfect detection runs on the shared
+ * integer beat grid via samplePerfectIntervalTransitions (counterpoint.js),
+ * the same helper the Counterpoint Audit (audit.js) consumes, so both
+ * panels always report identical parallel-perfect findings.
+ *
  * Zero dependencies. Fully deterministic. No DOM access. Additive only:
  * reads the canonical score without altering a single note.
  *
@@ -18,31 +23,26 @@
  *   static:    both voices hold the same pitch
  */
 
+import {
+  CP_VOICE_ORDER,
+  CP_VOICE_PAIRS,
+  MOTION_TYPES,
+  classifyMotion,
+  samplePerfectIntervalTransitions,
+} from './counterpoint.js';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 /** SATB voice ids in low-to-high order for deterministic pair iteration. */
-export const VL_VOICE_ORDER = ['bass', 'pad', 'melody', 'bell'];
+export const VL_VOICE_ORDER = CP_VOICE_ORDER;
 
 /** All 6 unique voice pairs in deterministic order. */
-export const VL_VOICE_PAIRS = [
-  { a: 'bass',   b: 'pad' },
-  { a: 'bass',   b: 'melody' },
-  { a: 'bass',   b: 'bell' },
-  { a: 'pad',    b: 'melody' },
-  { a: 'pad',    b: 'bell' },
-  { a: 'melody', b: 'bell' },
-];
+export const VL_VOICE_PAIRS = CP_VOICE_PAIRS;
 
 /** Motion type identifiers. */
-export const MOTION_TYPES = {
-  PARALLEL: 'parallel',
-  SIMILAR: 'similar',
-  CONTRARY: 'contrary',
-  OBLIQUE: 'oblique',
-  STATIC: 'static',
-};
+export { MOTION_TYPES, classifyMotion };
 
 /** Display metadata per motion type (label + semantic quality). */
 export const MOTION_META = {
@@ -56,72 +56,6 @@ export const MOTION_META = {
 /** Consonant interval classes (semitones mod 12), matching audit.js. */
 const CONSONANT_INTERVALS = new Set([0, 3, 4, 5, 7, 8, 9]);
 
-/** Perfect consonances (unison/octave, perfect fifth). */
-const PERFECT_INTERVALS = new Set([0, 7]);
-
-// ---------------------------------------------------------------------------
-// Motion classification
-// ---------------------------------------------------------------------------
-
-/**
- * Classify the motion between two voices from one beat to the next.
- *
- * @param {number} a0 - voice A MIDI at beat t0
- * @param {number} a1 - voice A MIDI at beat t1
- * @param {number} b0 - voice B MIDI at beat t1
- * @param {number} b1 - voice B MIDI at beat t1
- * @returns {string} one of MOTION_TYPES values
- */
-export function classifyMotion(a0, a1, b0, b1) {
-  const dirA = Math.sign(a1 - a0);
-  const dirB = Math.sign(b1 - b0);
-
-  if (dirA === 0 && dirB === 0) return MOTION_TYPES.STATIC;
-  if (dirA === 0 || dirB === 0) return MOTION_TYPES.OBLIQUE;
-  if (dirA !== dirB) return MOTION_TYPES.CONTRARY;
-
-  // Same direction: parallel if same interval size, else similar
-  const intervalA = Math.abs(a1 - a0);
-  const intervalB = Math.abs(b1 - b0);
-  if (intervalA === intervalB) return MOTION_TYPES.PARALLEL;
-  return MOTION_TYPES.SIMILAR;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Get the sounding MIDI note per voice at a given beat.
- * A note sounds at beat b if startBeat <= b < startBeat + durationBeats.
- * Returns the first (lowest) sounding note per voice.
- *
- * @param {Array} notes
- * @param {number} beat
- * @returns {Record<string, number>} voiceId -> MIDI note (only voices with sounding notes)
- */
-function soundingMidisAtBeat(notes, beat) {
-  const result = {};
-  for (const n of notes) {
-    if (n.startBeat <= beat && beat < n.startBeat + n.durationBeats) {
-      if (!result[n.voice] || n.midi < result[n.voice]) {
-        result[n.voice] = n.midi;
-      }
-    }
-  }
-  return result;
-}
-
-/**
- * Compute the harmonic interval class between two MIDI notes.
- * @param {number} lower
- * @param {number} higher
- * @returns {number} semitones mod 12
- */
-function intervalClass(lower, higher) {
-  return Math.abs(higher - lower) % 12;
-}
-
 // ---------------------------------------------------------------------------
 // Voice leading analysis
 // ---------------------------------------------------------------------------
@@ -130,6 +64,8 @@ function intervalClass(lower, higher) {
  * Analyze voice leading motion across all beat transitions.
  * For each transition (beat b -> b+1), classifies the motion of all 6
  * voice pairs and records the harmonic intervals at both beats.
+ * Perfect-interval flags come from the shared helper in counterpoint.js
+ * so this inspector and the Counterpoint Audit never disagree.
  *
  * @param {Array} notes - note events with { voice, midi, startBeat, durationBeats }
  * @param {number} totalBeats - number of beats in the score
@@ -138,61 +74,32 @@ function intervalClass(lower, higher) {
 export function analyzeVoiceLeading(notes, totalBeats) {
   const safeNotes = Array.isArray(notes) ? notes : [];
   const beats = Math.max(1, Math.floor(totalBeats) || 1);
+  const sampled = samplePerfectIntervalTransitions(safeNotes, beats);
   const transitions = [];
 
-  for (let b = 0; b < beats - 1; b++) {
-    const at0 = soundingMidisAtBeat(safeNotes, b + 0.001);
-    const at1 = soundingMidisAtBeat(safeNotes, b + 1 + 0.001);
+  for (const s of sampled) {
+    const b = s.fromBeat;
 
     const pairs = [];
-    for (const { a, b: bVoice } of VL_VOICE_PAIRS) {
-      const a0 = at0[a];
-      const a1 = at1[a];
-      const b0 = at0[bVoice];
-      const b1 = at1[bVoice];
-
-      // Both voices must sound at both beats for motion analysis
-      if (a0 === undefined || a1 === undefined || b0 === undefined || b1 === undefined) {
-        continue;
-      }
-
-      const motion = classifyMotion(a0, a1, b0, b1);
-      const ic0 = intervalClass(Math.min(a0, b0), Math.max(a0, b0));
-      const ic1 = intervalClass(Math.min(a1, b1), Math.max(a1, b1));
-      const isPerfect0 = PERFECT_INTERVALS.has(ic0);
-      const isPerfect1 = PERFECT_INTERVALS.has(ic1);
-      const isConsonant0 = CONSONANT_INTERVALS.has(ic0);
-      const isConsonant1 = CONSONANT_INTERVALS.has(ic1);
-
-      // Parallel perfect: both beats form the same perfect interval class
-      // AND the motion is parallel or similar (direct/parallel motion into
-      // a perfect consonance is the classic counterpoint error).
-      const isParallelPerfect =
-        (motion === MOTION_TYPES.PARALLEL || motion === MOTION_TYPES.SIMILAR) &&
-        isPerfect0 && isPerfect1 && ic0 === ic1;
-
-      // Hidden/direct perfect: similar motion into a perfect interval
-      // from a non-perfect interval (outer voices only matters in strict
-      // counterpoint, but we flag all pairs for the inspector).
-      const isHiddenPerfect =
-        motion === MOTION_TYPES.SIMILAR &&
-        !isPerfect0 && isPerfect1;
+    for (const p of s.pairs) {
+      const isConsonant0 = CONSONANT_INTERVALS.has(p.intervalClass0);
+      const isConsonant1 = CONSONANT_INTERVALS.has(p.intervalClass1);
 
       pairs.push({
-        voiceA: a,
-        voiceB: bVoice,
-        motion,
-        motionLabel: MOTION_META[motion].label,
-        midiA0: a0,
-        midiA1: a1,
-        midiB0: b0,
-        midiB1: b1,
-        intervalClass0: ic0,
-        intervalClass1: ic1,
+        voiceA: p.voiceA,
+        voiceB: p.voiceB,
+        motion: p.motion,
+        motionLabel: MOTION_META[p.motion].label,
+        midiA0: p.midiA0,
+        midiA1: p.midiA1,
+        midiB0: p.midiB0,
+        midiB1: p.midiB1,
+        intervalClass0: p.intervalClass0,
+        intervalClass1: p.intervalClass1,
         isConsonant0,
         isConsonant1,
-        isParallelPerfect,
-        isHiddenPerfect,
+        isParallelPerfect: p.isParallelPerfect,
+        isHiddenPerfect: p.isHiddenPerfect,
         resolvesToConsonance: !isConsonant0 && isConsonant1,
         leavesConsonance: isConsonant0 && !isConsonant1,
       });
@@ -218,10 +125,10 @@ export function analyzeVoiceLeading(notes, totalBeats) {
     const isCadence = resolutionCount > 0 && (isBarline || isFinal);
 
     transitions.push({
-      fromBeat: b,
-      toBeat: b + 1,
-      fromLabel: String(b + 1),
-      toLabel: String(b + 2),
+      fromBeat: s.fromBeat,
+      toBeat: s.toBeat,
+      fromLabel: String(s.fromBeat + 1),
+      toLabel: String(s.toBeat + 1),
       pairs,
       pairCount: pairs.length,
       motionCounts,

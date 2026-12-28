@@ -1,7 +1,7 @@
 /* ChromaFugue Service Worker */
 /* Scoped cache: chromafugue- prefix only. Offline-first. */
 
-const CACHE_NAME = 'chromafugue-v13-static';
+const CACHE_NAME = 'chromafugue-v14-static';
 
 const PRECACHE_URLS = [
   './',
@@ -23,6 +23,8 @@ const PRECACHE_URLS = [
   'src/engine/playhead.js',
   'src/engine/exhibition.js',
   'src/engine/voiceleading.js',
+  'src/engine/counterpoint.js',
+  'src/engine/envelope.js',
 ];
 
 self.addEventListener('install', (event) => {
