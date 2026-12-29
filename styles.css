@@ -657,11 +657,11 @@ directly, no spacing exception needed), 44px touch target on mobile. */
 }
 .choir-pill[data-voice="pad"] {
   background: var(--voice-pad-label);
-  color: #ffffff;
+  color: #1a1622;
 }
 .choir-pill[data-voice="bass"] {
   background: var(--voice-bass-label);
-  color: #ffffff;
+  color: #1a1622;
 }
 
 /* Light theme pigment adjustments for WCAG AA */

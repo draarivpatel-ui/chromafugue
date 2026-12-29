@@ -28,7 +28,7 @@ AI coding tools wrote most of the code and tests under Aariv's direction. The AI
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **1312 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, counterpoint voice leading inspector, pure-ASCII guards, playhead preservation across mixer and voice leading toggles, WCAG AA mute button contrast in both themes, Web Audio limiter gain staging, audition guard during playback, cross-module counterpoint agreement across both analysis panels, ADSR release envelope timing, demo video URL parity, rule-based parallel-perfect avoidance, honest music-theory copy, SW v16 scope, and 4-voice choir solo/mute strip with live stained-glass spotlight.
+- **1352 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, counterpoint voice leading inspector, pure-ASCII guards, playhead preservation across mixer and voice leading toggles, WCAG AA mute button contrast in both themes, Web Audio limiter gain staging, audition guard during playback, cross-module counterpoint agreement across both analysis panels, ADSR release envelope timing, demo video URL parity, rule-based parallel-perfect avoidance, honest music-theory copy, SW v16 scope, 4-voice choir solo/mute strip with live stained-glass spotlight, seamless pill-toggle playback continuity, modifier-key shortcut safety, P8/P1 octave-unison distinction, all-pairs consonance classification, and distinct screen-reader state labels.
 - **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v16-static).
 - **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
 - **Interactive 4-Voice Counterpoint Score Strip**: A crisp, color-coded SVG piano-roll that renders the deterministic 4-voice score (Bass, Pad, Melody, Bell) with voice legend, scale name, note pitch/beat grid, and active-step highlight synchronized to the scanhead. Click any beat column to inspect exact note pitches plus luminance/hue/contrast/symmetry readout. One-click Export Score SVG. Built with safe createElementNS DOM APIs, works offline, degrades cleanly with prefers-reduced-motion.
@@ -38,7 +38,7 @@ AI coding tools wrote most of the code and tests under Aariv's direction. The AI
 - **Exhibition Plate SVG Export**: One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes.
 - **Counterpoint Voice Leading Inspector**: A toggleable motion overlay on the score strip that classifies all 6 SATB voice pairs per beat transition into 5 species-counterpoint motion types (contrary, oblique, similar, parallel, static), each color-coded on the score strip. Computes a counterpoint quality score (0-100), detects parallel perfect fifths/octaves and cadence resolutions, and shows per-transition and overall summary readouts. Its parallel-perfect detection shares one helper (src/engine/counterpoint.js) with the Counterpoint Audit, so both panels report identical counts on every preset. Respects the SATB mixer and syncs with the live playhead. Built with safe DOM APIs, zero Math.random(), zero external URLs.
 - **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
-- **4-Voice Choir Solo/Mute Strip + Live Stained-Glass Voice Spotlight**: An interactive color-coded choir control strip under the transport bar with four tactile voice pills (Soprano, Alto, Tenor, Bass) filled with stained-glass pigment colors plus an All-voices restore pill. Click to solo (or mute via the Mode toggle), Shift+click for the opposite action, keyboard shortcuts 1-4 toggle voices and 0 restores all. Click-free 15ms Web Audio gain ramps per voice. Muted voices dim the canvas while soloed voices trigger a warm golden bloom. A live interval/consonance readout computed from real active note pitches at the playhead shows labels like "P5 · Consonant" or "m7 · Tension -> Resolving". Fully additive: solo/mute never alters the canonical score, MIDI export, or FNV-1a fingerprints.
+- **4-Voice Choir Solo/Mute Strip + Live Stained-Glass Voice Spotlight**: An interactive color-coded choir control strip under the transport bar with four tactile voice pills (Soprano, Alto, Tenor, Bass) filled with stained-glass pigment colors plus an All-voices restore pill. Click to solo (or mute via the Mode toggle), Shift+click for the opposite action, keyboard shortcuts 1-4 toggle voices and 0 restores all. Click-free 15ms Web Audio gain ramps per voice. Muted voices dim the canvas while soloed voices trigger a warm golden bloom. A live interval/consonance readout computed from real active note pitches at the playhead shows labels like "P5 · Consonant" or "m7 · Tension". Fully additive: solo/mute never alters the canonical score, MIDI export, or FNV-1a fingerprints.
 
 ## Measured Telemetry Across All 6 Presets
 
@@ -116,7 +116,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-1312 tests passing (0 failures)
+1352 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -174,7 +174,7 @@ Coverage areas:
 
 ## Static Checks
 
-`npm run check` runs 231 static checks (0 errors, 0 warnings). It validates:
+`npm run check` runs 235 static checks (0 errors, 0 warnings). It validates:
 - Syntax of all JS/MJS files via `node --check`
 - Zero external runtime URLs in source
 - Zero unseeded randomness (no `Math.random()`)
@@ -194,7 +194,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (1312 tests)
+# Run tests (1352 tests)
 npm test
 
 # Run static checks
@@ -256,7 +256,8 @@ chromafugue-innovart/
     v10.test.mjs             154 tests
     v11.test.mjs              50 tests
     v12.test.mjs              56 tests
-    v13.test.mjs              97 tests
+    v13.test.mjs              98 tests
+    v14.test.mjs              39 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server

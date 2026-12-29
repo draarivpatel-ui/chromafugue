@@ -190,14 +190,14 @@ test('v13: classifyLiveInterval classifies all 12 semitone classes correctly', (
 });
 
 test('v13: classifyLiveInterval folds octave compound intervals', () => {
-  // 12 semitones = octave = P1
-  assert.equal(classifyLiveInterval(12).name, 'P1');
+  // 12 semitones = octave = P8 (P2-3: distinct from true unison P1)
+  assert.equal(classifyLiveInterval(12).name, 'P8');
   assert.equal(classifyLiveInterval(12).consonant, true);
   // 19 semitones = octave + P5 = P5
   assert.equal(classifyLiveInterval(19).name, 'P5');
   assert.equal(classifyLiveInterval(19).consonant, true);
-  // 24 semitones = 2 octaves = P1
-  assert.equal(classifyLiveInterval(24).name, 'P1');
+  // 24 semitones = 2 octaves = P8
+  assert.equal(classifyLiveInterval(24).name, 'P8');
   // 13 semitones = octave + m2 = m2
   assert.equal(classifyLiveInterval(13).name, 'm2');
   assert.equal(classifyLiveInterval(13).consonant, false);
@@ -205,7 +205,7 @@ test('v13: classifyLiveInterval folds octave compound intervals', () => {
 
 test('v13: classifyLiveInterval handles negative and float input', () => {
   assert.equal(classifyLiveInterval(-7).name, 'P5');
-  assert.equal(classifyLiveInterval(-12).name, 'P1');
+  assert.equal(classifyLiveInterval(-12).name, 'P8');
   assert.equal(classifyLiveInterval(7.0).name, 'P5');
   assert.equal(classifyLiveInterval(7.4).name, 'P5');
 });
@@ -236,12 +236,20 @@ test('v13: classifyLiveSonority returns null for empty notes', () => {
   assert.equal(classifyLiveSonority(null, 0, mixer), null);
 });
 
-test('v13: classifyLiveSonority returns null when fewer than 2 voices sound', () => {
+test('v13: classifyLiveSonority returns null when no voices sound', () => {
+  const mixer = createMixerState();
+  assert.equal(classifyLiveSonority([], 0, mixer), null);
+});
+
+test('v13: classifyLiveSonority returns singleVoice descriptor when 1 voice sounds', () => {
   const mixer = createMixerState();
   const notes = [
     { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 2 },
   ];
-  assert.equal(classifyLiveSonority(notes, 0, mixer), null);
+  const r = classifyLiveSonority(notes, 0, mixer);
+  assert.ok(r, 'must return a descriptor');
+  assert.equal(r.singleVoice, 'bass');
+  assert.equal(r.name, null);
 });
 
 test('v13: classifyLiveSonority classifies a perfect fifth between outer voices', () => {
@@ -310,8 +318,10 @@ test('v13: classifyLiveSonority respects mute (muted voice excluded)', () => {
     { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 2 },
     { voice: 'bell', midi: 55, startBeat: 0, durationBeats: 2 },
   ];
-  // With bell muted, only bass sounds -> fewer than 2 voices -> null
-  assert.equal(classifyLiveSonority(notes, 0, mixer), null);
+  // With bell muted, only bass sounds -> singleVoice descriptor
+  const r = classifyLiveSonority(notes, 0, mixer);
+  assert.ok(r);
+  assert.equal(r.singleVoice, 'bass');
 });
 
 test('v13: classifyLiveSonority respects solo (non-soloed voices excluded)', () => {
@@ -322,8 +332,10 @@ test('v13: classifyLiveSonority respects solo (non-soloed voices excluded)', () 
     { voice: 'pad', midi: 60, startBeat: 0, durationBeats: 2 },
     { voice: 'bell', midi: 55, startBeat: 0, durationBeats: 2 },
   ];
-  // Only bass is soloed -> only 1 voice sounds -> null
-  assert.equal(classifyLiveSonority(notes, 0, mixer), null);
+  // Only bass is soloed -> singleVoice descriptor
+  const r = classifyLiveSonority(notes, 0, mixer);
+  assert.ok(r);
+  assert.equal(r.singleVoice, 'bass');
 });
 
 test('v13: classifyLiveSonority uses outer-voice span when 3+ voices sound', () => {
@@ -331,10 +343,10 @@ test('v13: classifyLiveSonority uses outer-voice span when 3+ voices sound', () 
   const notes = [
     { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 2 },
     { voice: 'pad', midi: 55, startBeat: 0, durationBeats: 2 },
-    { voice: 'bell', midi: 60, startBeat: 0, durationBeats: 2 }, // 48 to 60 = 12 = P1 (octave)
+    { voice: 'bell', midi: 60, startBeat: 0, durationBeats: 2 }, // 48 to 60 = 12 = P8 (octave)
   ];
   const r = classifyLiveSonority(notes, 0, mixer);
-  assert.equal(r.name, 'P1'); // outer span 48->60 = 12 semitones = octave = P1
+  assert.equal(r.name, 'P8'); // outer span 48->60 = 12 semitones = octave = P8
   assert.equal(r.consonant, true);
   assert.deepEqual(r.pairVoices, ['bass', 'bell']);
 });
@@ -345,12 +357,16 @@ test('v13: classifyLiveSonority only counts notes sounding at the given beat', (
     { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 1 },  // ends at beat 1
     { voice: 'bell', midi: 55, startBeat: 2, durationBeats: 1 },   // starts at beat 2
   ];
-  // At beat 0: only bass sounds
-  assert.equal(classifyLiveSonority(notes, 0, mixer), null);
+  // At beat 0: only bass sounds -> singleVoice
+  const r0 = classifyLiveSonority(notes, 0, mixer);
+  assert.ok(r0);
+  assert.equal(r0.singleVoice, 'bass');
   // At beat 1: neither sounds (bass ended, bell not started)
   assert.equal(classifyLiveSonority(notes, 1, mixer), null);
-  // At beat 2: only bell sounds
-  assert.equal(classifyLiveSonority(notes, 2, mixer), null);
+  // At beat 2: only bell sounds -> singleVoice
+  const r2 = classifyLiveSonority(notes, 2, mixer);
+  assert.ok(r2);
+  assert.equal(r2.singleVoice, 'bell');
 });
 
 test('v13: classifyLiveSonority is deterministic', () => {
@@ -597,7 +613,7 @@ test('v13: formatChoirIntervalReadout formats a consonant sonority', () => {
   assert.ok(!s.includes('-> Resolving'), 'consonant must not show resolving');
 });
 
-test('v13: formatChoirIntervalReadout formats a dissonant sonority with resolution hint', () => {
+test('v13: formatChoirIntervalReadout formats a dissonant sonority as Tension (no blind Resolving)', () => {
   const sonority = {
     name: 'm7',
     consonant: false,
@@ -609,7 +625,7 @@ test('v13: formatChoirIntervalReadout formats a dissonant sonority with resoluti
   const s = formatChoirIntervalReadout(sonority);
   assert.ok(s.includes('m7'));
   assert.ok(s.includes('Tension'));
-  assert.ok(s.includes('-> Resolving'));
+  assert.ok(!s.includes('-> Resolving'), 'P2-1: must not blindly append -> Resolving');
 });
 
 test('v13: formatChoirIntervalReadout output has no em/en dashes', () => {
@@ -971,13 +987,18 @@ test('v13: fingerprint is invariant under all choir solo/mute states', () => {
 
 test('v13: classifyLiveSonority produces valid output on all 6 preset scores', () => {
   const mixer = createMixerState();
+  const validNames = new Set([...INTERVAL_NAMES, 'P8']);
   for (const preset of PRESETS) {
     const { score } = makePresetScore(preset);
     const totalBeats = Math.max(...score.notes.map((n) => n.startBeat + n.durationBeats), 1);
     for (let beat = 0; beat < Math.ceil(totalBeats); beat++) {
       const r = classifyLiveSonority(score.notes, beat, mixer);
-      if (r === null) continue; // fewer than 2 voices sounding is valid
-      assert.ok(INTERVAL_NAMES.includes(r.name), `${preset.id} beat ${beat}: invalid interval name ${r.name}`);
+      if (r === null) continue; // no voices sounding is valid
+      if (r.singleVoice) {
+        assert.ok(r.singleVoice, `${preset.id} beat ${beat}: singleVoice must be set`);
+        continue;
+      }
+      assert.ok(validNames.has(r.name), `${preset.id} beat ${beat}: invalid interval name ${r.name}`);
       assert.equal(typeof r.consonant, 'boolean');
       assert.ok(r.midiLow <= r.midiHigh, `${preset.id} beat ${beat}: midiLow must be <= midiHigh`);
       assert.equal(r.pairVoices.length, 2);
@@ -987,13 +1008,13 @@ test('v13: classifyLiveSonority produces valid output on all 6 preset scores', (
 
 test('v13: classifyLiveSonority on real presets returns only valid interval names', () => {
   const mixer = createMixerState();
-  const validNames = new Set(INTERVAL_NAMES);
+  const validNames = new Set([...INTERVAL_NAMES, 'P8']);
   for (const preset of PRESETS) {
     const { score } = makePresetScore(preset);
     for (let beat = 0; beat < 16; beat++) {
       const r = classifyLiveSonority(score.notes, beat, mixer);
-      if (r) {
-        assert.ok(validNames.has(r.name), `${preset.id} beat ${beat}: ${r.name} not in INTERVAL_NAMES`);
+      if (r && !r.singleVoice) {
+        assert.ok(validNames.has(r.name), `${preset.id} beat ${beat}: ${r.name} not in valid names`);
       }
     }
   }

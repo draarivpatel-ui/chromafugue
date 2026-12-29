@@ -57,7 +57,7 @@ export const CHOIR_VOICES = [
     shortcut: '3',
     pigment: '#5b8ec4',
     pigmentLight: '#24558a',
-    pillTextDark: '#ffffff',
+    pillTextDark: '#1a1622',
     pillTextLight: '#ffffff',
   },
   {
@@ -67,7 +67,7 @@ export const CHOIR_VOICES = [
     shortcut: '4',
     pigment: '#9b7ede',
     pigmentLight: '#56389e',
-    pillTextDark: '#ffffff',
+    pillTextDark: '#1a1622',
     pillTextLight: '#ffffff',
   },
 ];
@@ -120,30 +120,37 @@ export const DISSONANT_INTERVAL_CLASSES = new Set([1, 2, 6, 10, 11]);
 /**
  * Classify a harmonic interval (in semitones) by name and consonance.
  * The interval is normalized mod 12 so octave compound intervals fold
- * to their simple equivalent (e.g. 12 semitones -> P1, 19 -> P5).
+ * to their simple equivalent (e.g. 19 -> P5). Exact octaves (semis > 0
+ * and semis % 12 === 0) are labeled P8 to distinguish them from true
+ * unison (semis === 0 -> P1).
  *
  * @param {number} semitones - absolute semitone distance between two pitches
  * @returns {{ name: string, semitonesMod12: number, consonant: boolean, label: string }}
  */
 export function classifyLiveInterval(semitones) {
-  const s = ((Math.round(Math.abs(semitones)) % 12) + 12) % 12;
-  const name = INTERVAL_NAMES[s];
+  const rounded = Math.round(Math.abs(semitones));
+  const s = ((rounded % 12) + 12) % 12;
+  let name = INTERVAL_NAMES[s];
+  // P2-3: distinguish exact octave (P8) from true unison (P1).
+  if (rounded > 0 && rounded % 12 === 0) {
+    name = 'P8';
+  }
   const consonant = CONSONANT_INTERVAL_CLASSES.has(s);
   const label = consonant ? `${name} · Consonant` : `${name} · Tension`;
   return { name, semitonesMod12: s, consonant, label };
 }
 
 /**
- * Classify the live sonority at a beat: find every sounding pitch pair
- * across audible voices and return the dominant (most characteristic)
- * interval with its consonance label. Prefers the interval between the
- * lowest and highest sounding voices (the outer-voice span), which is
- * the most perceptually salient, then falls back to any sounding pair.
+ * Classify the live sonority at a beat across ALL active audible voice
+ * pairs. Every sounding pair is classified; if any pair is dissonant the
+ * overall sonority is honestly reported as Tension rather than falsely
+ * Consonant (P2-4). When only one voice sounds, returns a single-voice
+ * descriptor so the UI can show "Solo: <Voice> (single voice)" (P2-2).
  *
  * @param {Array} notes - note events with { voice, midi, startBeat, durationBeats }
  * @param {number} beat - zero-based beat index
  * @param {{ muted: Record<string, boolean>, soloed: Record<string, boolean> }} mixerState
- * @returns {{ name: string, consonant: boolean, label: string, pairVoices: string[], midiLow: number, midiHigh: number } | null}
+ * @returns {{ name: string, consonant: boolean, label: string, pairVoices: string[], midiLow: number, midiHigh: number, singleVoice: string|null, allPairs: Array } | null}
  */
 export function classifyLiveSonority(notes, beat, mixerState) {
   const safeNotes = Array.isArray(notes) ? notes : [];
@@ -158,24 +165,66 @@ export function classifyLiveSonority(notes, beat, mixerState) {
       sounding.push({ voice: n.voice, midi: n.midi });
     }
   }
-  if (sounding.length < 2) return null;
+  if (sounding.length === 0) return null;
+
+  // P2-2: single audible voice -> return a descriptor for the solo readout.
+  if (sounding.length === 1) {
+    return {
+      name: null,
+      consonant: true,
+      label: null,
+      pairVoices: [sounding[0].voice],
+      midiLow: sounding[0].midi,
+      midiHigh: sounding[0].midi,
+      singleVoice: sounding[0].voice,
+      allPairs: [],
+    };
+  }
 
   // Sort by MIDI ascending so index 0 is lowest, last is highest.
   sounding.sort((a, b2) => a.midi - b2.midi);
+
+  // P2-4: classify EVERY sounding pair, not just the outer voices.
+  const allPairs = [];
+  let anyDissonant = false;
+  let worstPair = null;
+  for (let i = 0; i < sounding.length; i++) {
+    for (let j = i + 1; j < sounding.length; j++) {
+      const low = sounding[i];
+      const high = sounding[j];
+      const semis = high.midi - low.midi;
+      const classified = classifyLiveInterval(semis);
+      allPairs.push({
+        name: classified.name,
+        consonant: classified.consonant,
+        pairVoices: [low.voice, high.voice],
+        midiLow: low.midi,
+        midiHigh: high.midi,
+        semitones: semis,
+      });
+      if (!classified.consonant) {
+        anyDissonant = true;
+        if (!worstPair) worstPair = allPairs[allPairs.length - 1];
+      }
+    }
+  }
+
+  // Report the outer-voice span as the primary interval name, but the
+  // consonance verdict reflects ALL pairs: any dissonant pair means Tension.
   const lowest = sounding[0];
   const highest = sounding[sounding.length - 1];
-
-  // Outer-voice interval is the most salient; classify it.
   const outerSemitones = highest.midi - lowest.midi;
-  const classified = classifyLiveInterval(outerSemitones);
+  const outerClassified = classifyLiveInterval(outerSemitones);
 
   return {
-    name: classified.name,
-    consonant: classified.consonant,
-    label: classified.label,
+    name: outerClassified.name,
+    consonant: !anyDissonant,
+    label: anyDissonant ? `${outerClassified.name} · Tension` : outerClassified.label,
     pairVoices: [lowest.voice, highest.voice],
     midiLow: lowest.midi,
     midiHigh: highest.midi,
+    singleVoice: null,
+    allPairs,
   };
 }
 
@@ -290,15 +339,25 @@ export function computeSpotlightModel(mixerState) {
 /**
  * Format the live interval readout string for the choir strip.
  * Pure ASCII, no em/en dashes. Returns a placeholder when no sonority.
+ * P2-1: dissonant sonorities are labeled honestly as "Tension" with no
+ * blind "-> Resolving" suffix. P2-2: a single audible voice shows
+ * "Solo: <VoiceName> (single voice)" instead of a generic placeholder.
  *
- * @param {{ name: string, consonant: boolean, label: string, pairVoices: string[], midiLow: number, midiHigh: number } | null} sonority
+ * @param {{ name: string|null, consonant: boolean, label: string|null, pairVoices: string[], midiLow: number, midiHigh: number, singleVoice: string|null } | null} sonority
  * @returns {string}
  */
 export function formatChoirIntervalReadout(sonority) {
   if (!sonority) return 'Play or scrub to hear the live interval.';
+
+  // P2-2: single audible voice (e.g. one voice soloed during playback).
+  if (sonority.singleVoice) {
+    const voiceLabel = CHOIR_VOICES.find((v) => v.id === sonority.singleVoice)?.label || sonority.singleVoice;
+    return `Solo: ${voiceLabel} (single voice)`;
+  }
+
   const [low, high] = sonority.pairVoices;
   const lowLabel = CHOIR_VOICES.find((v) => v.id === low)?.label || low;
   const highLabel = CHOIR_VOICES.find((v) => v.id === high)?.label || high;
-  const resolution = sonority.consonant ? '' : ' -> Resolving';
-  return `${sonority.name} · ${sonority.consonant ? 'Consonant' : 'Tension'}${resolution} | ${lowLabel}-${highLabel}`;
+  // P2-1: no blind "-> Resolving"; dissonance is labeled honestly as Tension.
+  return `${sonority.name} · ${sonority.consonant ? 'Consonant' : 'Tension'} | ${lowLabel}-${highLabel}`;
 }

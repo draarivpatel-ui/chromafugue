@@ -162,7 +162,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1312 deterministic Node unit tests
+tests/                  1352 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -172,7 +172,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1312 tests)
+# Run tests (1352 tests)
 npm test
 
 # Run static checks
@@ -183,13 +183,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1312 unit tests and `npm run check` runs 231 static checks (0 errors, 0 warnings).
+`npm test` runs 1352 unit tests and `npm run check` runs 235 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1312 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1352 unit tests.
 
 ## Browser Support
 

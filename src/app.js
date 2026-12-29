@@ -691,10 +691,9 @@ function handleMixerToggle(voiceId, action) {
   if (state.scrubberBeat >= 0) {
     syncTonnetzPlayhead(state.scrubberBeat);
   }
-  // If currently playing, restart playback with the new audibility mix.
-  if (state.isPlaying) {
-    startPlayback();
-  }
+  // Gain routing already applied above via applyChoirGainRouting(); the
+  // 15ms per-voice ramp handles the audibility change click-free without
+  // restarting playback or moving the playhead.
 }
 
 /**
@@ -715,9 +714,7 @@ function handleMixerReset() {
   if (state.scrubberBeat >= 0) {
     syncTonnetzPlayhead(state.scrubberBeat);
   }
-  if (state.isPlaying) {
-    startPlayback();
-  }
+  // No startPlayback() call: applyChoirGainRouting ramps gains in place.
 }
 
 /**
@@ -830,9 +827,9 @@ function handleChoirPill(target, shiftKey) {
   if (state.scrubberBeat >= 0) {
     syncTonnetzPlayhead(state.scrubberBeat);
   }
-  if (state.isPlaying) {
-    startPlayback();
-  }
+  // No startPlayback() call: applyChoirGainRouting() above ramps each
+  // voice's persistent GainNode over 15ms, so playback continues at the
+  // exact current beat with zero restart and zero clicks.
 }
 
 /**
@@ -855,6 +852,10 @@ function handleChoirKeydown(e) {
   // Ignore when focus is in a text input or select.
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
+
+  // Never swallow browser/OS shortcuts: if Ctrl, Meta (Cmd), or Alt is
+  // held, return immediately without preventDefault or voice toggling.
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
 
   const target = resolveChoirShortcut(e.key);
   if (!target) return false;
@@ -886,6 +887,20 @@ function updateChoirUI() {
     pill.classList.toggle('choir-pill-active', isSoloed || (isAudible && spotlight.anySolo));
     pill.classList.toggle('choir-pill-muted', isMuted);
     pill.setAttribute('aria-pressed', String(isSoloed || isMuted));
+
+    // Distinct accessible state labels for screen readers (P2-5).
+    const voiceLabel = CHOIR_VOICES.find((v) => v.id === voiceId)?.label || voiceId;
+    let stateLabel;
+    if (isSoloed) {
+      stateLabel = 'soloed';
+    } else if (isMuted) {
+      stateLabel = 'muted';
+    } else if (!isAudible) {
+      stateLabel = 'silent (soloed out)';
+    } else {
+      stateLabel = 'active';
+    }
+    pill.setAttribute('aria-label', `${voiceLabel}: ${stateLabel}. Key ${CHOIR_VOICES.find((v) => v.id === voiceId)?.shortcut || ''} toggles. Shift+click for the opposite action.`);
   }
 
   // Update mode toggle button
@@ -909,15 +924,19 @@ function applyChoirGainRouting() {
   const now = ctx.currentTime;
   const audible = computeSpotlightModel(state.choir.mixer);
 
-  // Lazily create per-voice gain nodes on first use.
+  // Lazily create per-voice gain nodes on first use. Newly created nodes
+  // start at their correct target gain instantly (no ramp from 1.0) so
+  // muted voices are silent from the very first scheduled note.
   if (!state.choirVoiceGains) {
     state.choirVoiceGains = {};
     for (const id of CHOIR_VOICE_IDS) {
       const g = ctx.createGain();
-      g.gain.value = 1.0;
+      const initial = audible.voices[id] && audible.voices[id].state === 'bloom' ? 1.0 : 0.0;
+      g.gain.value = initial;
       g.connect(state.masterGain);
       state.choirVoiceGains[id] = g;
     }
+    return;
   }
 
   // Ramp each voice gain to its target over 15ms (click-free).
@@ -1939,9 +1958,13 @@ function startPlayback() {
   const startTime = ctx.currentTime + 0.1;
   state.playStartTime = startTime;
 
-  // Only play notes from audible voices (respects mute/solo mixer).
-  const audibleNotes = filterAudibleNotes(state.score.notes, state.mixer);
-  for (const note of audibleNotes) {
+  // Schedule ALL 4 voices through their persistent per-voice GainNodes.
+  // Muted/soloed-out voices play at gain 0 (inaudible); toggling a pill
+  // ramps the existing GainNode over 15ms without restarting playback.
+  // applyChoirGainRouting() was already called by ensureAudioCtx() above,
+  // so every voice gain node exists and holds its correct target gain.
+  applyChoirGainRouting();
+  for (const note of state.score.notes) {
     const noteTime = startTime + note.startBeat * beatDuration;
     playNote(ctx, state.masterGain, note, noteTime, beatDuration);
   }
