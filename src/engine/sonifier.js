@@ -57,6 +57,21 @@ export const CONSONANCE_RATIOS = {
 // ---------------------------------------------------------------------------
 
 /**
+ * Shared by the pixel sampler and the playback overlay. Radial distances
+ * run to the farthest corner. Horizontal bands start on whole pixel rows.
+ * A sustained tail can outlast the last optical sample.
+ */
+export function scanBand(width, height, beats, scanMode, beat) {
+  if (!Number.isInteger(beat) || beat < 0 || beat >= beats) return null;
+  if (scanMode === 'radial') {
+    const extent = Math.sqrt((width / 2) ** 2 + (height / 2) ** 2);
+    return { start: (beat / beats) * extent, end: ((beat + 1) / beats) * extent, extent };
+  }
+  const rows = height / beats;
+  return { start: Math.floor(beat * rows), end: Math.floor((beat + 1) * rows), extent: height };
+}
+
+/**
  * Extract per-beat visual features from pixel data.
  * Scans either radially (from center) or along horizontal scanlines.
  *
@@ -72,26 +87,12 @@ export function extractFeatures(pixels, width, height, options = {}) {
   const { beats = 16, scanMode = 'radial' } = options;
   const features = [];
 
-  if (scanMode === 'radial') {
-    const cx = width / 2;
-    const cy = height / 2;
-    const maxR = Math.sqrt(cx * cx + cy * cy);
-
-    for (let beat = 0; beat < beats; beat++) {
-      const r0 = (beat / beats) * maxR;
-      const r1 = ((beat + 1) / beats) * maxR;
-      const samples = sampleRing(pixels, width, height, cx, cy, r0, r1);
-      features.push(analyzeSamples(samples, beat));
-    }
-  } else {
-    // Horizontal scanlines
-    const rowsPerBeat = height / beats;
-    for (let beat = 0; beat < beats; beat++) {
-      const y0 = Math.floor(beat * rowsPerBeat);
-      const y1 = Math.floor((beat + 1) * rowsPerBeat);
-      const samples = sampleRows(pixels, width, height, y0, y1);
-      features.push(analyzeSamples(samples, beat));
-    }
+  for (let beat = 0; beat < beats; beat++) {
+    const { start, end } = scanBand(width, height, beats, scanMode, beat);
+    const samples = scanMode === 'radial'
+      ? sampleRing(pixels, width, height, width / 2, height / 2, start, end)
+      : sampleRows(pixels, width, height, start, end);
+    features.push(analyzeSamples(samples, beat));
   }
 
   // Compute symmetry: compare each beat with its mirror

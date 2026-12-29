@@ -2,7 +2,7 @@
  * ChromaFugue v4.1 tests.
  * Verifies: desktop #fugal-toggle meets WCAG 2.5.8 (>= 24px),
  * mobile touch target >= 44px, :focus-visible present,
- * and SW cache name is chromafugue-v18-static (bumped in v7).
+ * and SW cache name is chromafugue-v19-static.
  */
 
 import { test } from 'node:test';
@@ -85,14 +85,14 @@ test('v4.1: mobile #fugal-toggle stays >= 44px', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Service worker cache name is chromafugue-v18-static (bumped in v7)
+// Service worker cache name is chromafugue-v19-static
 // ---------------------------------------------------------------------------
 
-test('v4.1: sw.js cache name is chromafugue-v18-static', () => {
+test('v4.1: sw.js cache name is chromafugue-v19-static', () => {
   const sw = readProjectFile('sw.js');
   assert.ok(
-    sw.includes("'chromafugue-v18-static'"),
-    'sw.js must use chromafugue-v18-static as CACHE_NAME'
+    sw.includes("'chromafugue-v19-static'"),
+    'sw.js must use chromafugue-v19-static as CACHE_NAME'
   );
   assert.ok(
     !sw.includes('chromafugue-v16-static'),
@@ -116,10 +116,10 @@ test('v4.1: sw.js uses ignoreSearch for cache matching', () => {
   );
 });
 
-test('v4.1: check.mjs asserts chromafugue-v18 cache prefix', () => {
+test('v4.1: check.mjs asserts chromafugue-v19 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
   assert.ok(
-    check.includes('chromafugue-v18'),
-    'scripts/check.mjs must validate the chromafugue-v18 cache prefix'
+    check.includes('chromafugue-v19'),
+    'scripts/check.mjs must validate the chromafugue-v19 cache prefix'
   );
 });

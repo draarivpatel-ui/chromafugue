@@ -70,7 +70,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 - **Voice legend**: color-coded Bass, Pad, Melody, Bell labels
 - **Scale name + mode**: live readout of scale, root pitch, tempo, fugal/parallel mode, note count
 - **Note pitch/beat grid**: bar lines every 4 beats, per-beat columns, pitch position within each voice lane
-- **Active-step highlight**: gold playhead synchronized to the scanhead during playback
+- During playback or beat inspection, a gold outline marks the sampled ring or horizontal band. The transport shows its hue and contrast alongside the resulting melody pitch. Reduced motion keeps the text and skips the overlay.
 - **Click-to-inspect**: clicking any beat column shows exact note pitches plus luminance/hue/contrast/symmetry readout in pure `textContent`, and auditions that beat's notes
 - **Export Score SVG**: one-click download of the score strip as a standalone, XML-escaped SVG file
 - Built with safe `createElementNS` DOM APIs (zero raw `innerHTML`), works fully offline, degrades cleanly with `prefers-reduced-motion`
@@ -132,14 +132,14 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 - **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
 - **Harmonic Analysis JSON**: deterministic export of the full Tonnetz analysis including pitch-class counts, interval spectrum, filter statistics, and beat-by-beat chord trajectory.
 - **Exhibition Plate**: museum-grade 1200x1600 SVG plate pairing artwork geometry, Tonnetz orbit fingerprint, preset title (standing alone), consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII, zero em/en dashes.
-- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal, engine params scoped to the declared engine, lsystem ink/paper/wash render options included.
+- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the artwork and score settings, including up to 128 taps on the glass or reaction-diffusion canvas. Larger drawings remain editable and exportable. Copy Link reports the limit instead of copying an incomplete link. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal, engine params scoped to the declared engine, lsystem ink/paper/wash render options included.
 
 ## Architecture
 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v18-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v19-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -162,7 +162,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1382 deterministic Node unit tests
+tests/                  1395 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -172,7 +172,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1382 tests)
+# Run tests (1395 tests)
 npm test
 
 # Run static checks
@@ -183,13 +183,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1382 unit tests and `npm run check` runs 239 static checks (0 errors, 0 warnings).
+`npm test` runs 1395 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1382 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1395 unit tests.
 
 ## Browser Support
 

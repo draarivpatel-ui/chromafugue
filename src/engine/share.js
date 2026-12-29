@@ -49,6 +49,23 @@ const RGB = (raw) => {
   return channels.map((c) => Math.round(clamp(c, 0, 255)));
 };
 
+// Ordered pixel coordinates on the two fixed-size drawing grids.
+// Bound public links before invoking the generator. Never truncate a work.
+export const MAX_LINK_POINTS = 128;
+const POINTS = (size) => (raw) => {
+  if (!raw || raw.length > MAX_LINK_POINTS * 8) return null;
+  const pairs = raw.split('.');
+  if (pairs.length > MAX_LINK_POINTS) return null;
+  const points = [];
+  for (const pair of pairs) {
+    if (!/^\d{1,3}-\d{1,3}$/.test(pair)) return null;
+    const [x, y] = pair.split('-').map(Number);
+    if (x >= size || y >= size) return null;
+    points.push({ x, y });
+  }
+  return points;
+};
+
 const RULES = {
   v:   { encode: 'v',   decode: ENUM([FUGUE_HASH_VERSION]) },
   e:   { encode: 'e',   decode: ENUM(VALID_ENGINES) },
@@ -63,6 +80,8 @@ const RULES = {
   sm:  { encode: 'sm',  decode: ENUM(VALID_SCAN_MODES) },
   p:   { encode: 'p',   decode: (raw) => (PRESETS.some((pr) => pr.id === raw) ? raw : null) },
   // Engine-specific params (all optional, clamped to slider ranges)
+  xs:  { encode: 'xs', decode: POINTS(480) },
+  ps:  { encode: 'ps', decode: POINTS(240) },
   cp:  { encode: 'cp',  decode: NUM(8, 120, true) },     // voronoi cellCount
   ls:  { encode: 'ls',  decode: NUM(0, 16, true) },      // voronoi lloydSteps
   bw:  { encode: 'bw',  decode: NUM(1, 6, true) },       // voronoi borderWidth
@@ -84,8 +103,8 @@ const RULES = {
 
 // Map from app state keys to hash keys for engine params.
 const ENGINE_PARAM_KEYS = {
-  voronoi: { cellCount: 'cp', lloydSteps: 'ls', borderWidth: 'bw' },
-  'reaction-diffusion': { iterations: 'it', f: 'fd', k: 'kl', seedCount: 'sn' },
+  voronoi: { extraSeeds: 'xs', cellCount: 'cp', lloydSteps: 'ls', borderWidth: 'bw' },
+  'reaction-diffusion': { paintSeeds: 'ps', iterations: 'it', f: 'fd', k: 'kl', seedCount: 'sn' },
   lsystem: { iterations: 'it', angle: 'an', curl: 'cu', taper: 'tp', inkColor: 'ik', paperColor: 'pc', washiWash: 'ww' },
   epicycles: { epicycleCount: 'ec', points: 'pt', baseRadius: 'br', harmonicBase: 'hb' },
 };
@@ -131,7 +150,7 @@ for (const [engine, mapping] of Object.entries(ENGINE_PARAM_KEYS)) {
  * @param {string|null} state.activePresetId
  * @param {object} state.engineParams
  * @param {object} state.renderOptions
- * @returns {string} hash string starting with '#fugue='
+ * @returns {string|null} hash, or null if the drawing cannot fit a share link
  */
 export function encodeFugueHash(state) {
   const parts = [`v=${FUGUE_HASH_VERSION}`];
@@ -157,6 +176,14 @@ export function encodeFugueHash(state) {
     const val = RENDER_OPTION_PARAMS.has(param)
       ? state.renderOptions?.[param]
       : state.engineParams?.[param];
+    if (param === 'extraSeeds' || param === 'paintSeeds') {
+      if (!val?.length) continue;
+      if (val.length > MAX_LINK_POINTS) return null;
+      const encoded = val.map(({ x, y }) => x + '-' + y).join('.');
+      if (!RULES[hashKey].decode(encoded)) return null;
+      parts.push(hashKey + '=' + encoded);
+      continue;
+    }
     if (Array.isArray(val)) {
       // RGB triplet (e.g. lsystem inkColor): encode as "r,g,b" with each
       // channel clamped to [0, 255] so decoding round-trips exactly.
@@ -251,7 +278,10 @@ export function decodeFugueHash(hash) {
   for (const [hashKey, value] of pendingEngineParams) {
     const param = reverse[hashKey];
     if (!param) continue; // belongs to another engine: ignore silently
-    if (RENDER_OPTION_PARAMS.has(param)) {
+    if (param === 'paintSeeds') {
+      // The canvas brush always uses radius 4. Links cannot override it.
+      result.engineParams.paintSeeds = value.map(({ x, y }) => ({ x, y, r: 4 }));
+    } else if (RENDER_OPTION_PARAMS.has(param)) {
       result.renderOptions[param] = value;
     } else {
       result.engineParams[param] = value;

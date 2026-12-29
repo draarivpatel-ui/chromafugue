@@ -479,23 +479,20 @@ directly, no spacing exception needed), 44px touch target on mobile. */
 
 .scanhead {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: linear-gradient(to bottom, transparent, var(--gold), transparent);
+  inset: 0;
   pointer-events: none;
-  box-shadow: 0 0 12px var(--gold);
-  left: 0;
+  --shade: rgba(12, 6, 28, 0.34);
+  --rim: #fff0ae;
+  --band: var(--shade) var(--start),
+    var(--rim) var(--start) calc(var(--start) + 1.5px),
+    transparent calc(var(--start) + 1.5px) calc(var(--end) - 1.5px),
+    var(--rim) calc(var(--end) - 1.5px) var(--end),
+    var(--shade) var(--end);
+  background: linear-gradient(to bottom, var(--band));
 }
 
 .scanhead.radial {
-  width: 100%;
-  height: 2px;
-  top: 50%;
-  left: 0;
-  bottom: auto;
-  background: linear-gradient(to right, transparent, var(--gold), transparent);
-  transform-origin: center;
+  background: radial-gradient(circle farthest-corner, var(--band));
 }
 
 /* Stained-glass spotlight: dim canvas when voices are muted/soloed-out */
@@ -554,6 +551,9 @@ directly, no spacing exception needed), 44px touch target on mobile. */
 }
 
 .now-playing {
+  text-wrap: balance;
+  flex-basis: 100%;
+  line-height: 1.45;
   font-size: 0.8rem;
   color: var(--text-faint);
   font-family: var(--font-mono);
@@ -1482,6 +1482,7 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   .demo-launch,
   .theme-toggle,
   .transport,
+  .scanhead,
   .export-grid,
   .preset-bar,
   .tonnetz-filters,

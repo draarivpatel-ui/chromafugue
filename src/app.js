@@ -5,7 +5,7 @@
  */
 
 import { generateArtwork, artworkFingerprint, PALETTES } from './engine/generators.js';
-import { sonify, SCALES, SCALE_NAMES, VOICES } from './engine/sonifier.js';
+import { scanBand, sonify, SCALES, SCALE_NAMES, VOICES } from './engine/sonifier.js';
 import { computeTelemetry } from './engine/harmony.js';
 import { PRESETS, getPreset } from './engine/presets.js';
 import {
@@ -20,7 +20,7 @@ import {
   upscalePixels,
   galleryPosterSvg,
 } from './engine/export.js';
-import { encodeFugueHash, decodeFugueHash, extractFugueHash } from './engine/share.js';
+import { MAX_LINK_POINTS, encodeFugueHash, decodeFugueHash, extractFugueHash } from './engine/share.js';
 import { createRng } from './engine/prng.js';
 import {
   buildScoreStripModel,
@@ -1475,8 +1475,10 @@ function updateScoreStripPlayhead(beat) {
   // Live SATB playhead sync: illuminate tonnetz pitch classes for this beat.
   // Only sync when the integer beat changes to avoid redundant DOM writes
   // on every animation frame.
-  if (beatIdx !== state.scrubberBeat) {
+  if (beatIdx !== state.scrubberBeat || (dom['scanhead'].hidden && beatIdx < state.features.length)) {
     state.scrubberBeat = beatIdx;
+    showScanBand(beatIdx);
+    dom['score-strip-readout'].textContent = inspectBeatColumn(model, beatIdx).text;
     syncTonnetzPlayhead(beatIdx);
     updateScrubberUI();
     renderVoiceLeadingOverlay();
@@ -1575,6 +1577,7 @@ function applyPlayheadBeat(beatIdx) {
   const idx = resolveBeatIndex(beatIdx, model.totalBeats);
   state.selectedBeat = idx;
   state.scrubberBeat = idx;
+  showScanBand(idx);
 
   // Score strip active column highlight
   const activeCol = document.getElementById('score-strip-active-col');
@@ -1657,7 +1660,7 @@ function handleScrubberStep(delta) {
     target = Math.min(total - 1, current + 1);
   }
   applyPlayheadBeat(target);
-  // Audition the newly selected beat if audio is available
+  // A first scrub is also a valid gesture to start audio.
   auditionBeat(target);
 }
 
@@ -1680,26 +1683,24 @@ function handleScoreStripClick(e) {
   // Full tonnetz re-render to update chord edges + center readout for the beat
   renderTonnetz();
 
-  // Audition: if audio context exists and not currently playing, play just this beat's notes
+  // Audition this beat on the user's gesture, even before the first full playback.
   auditionBeat(beatIdx);
 }
 
 /**
  * Audition a single beat: play its notes once through the Web Audio graph.
- * No-op if audio has never been started (no AudioContext yet) or if playback
- * is currently active, so audition notes never layer on top of playing notes
+ * No-op while playback is active, so previews never layer on top of playing notes
  * (the playhead still moves via applyPlayheadBeat, but no double voices fire).
  */
 function auditionBeat(beatIdx) {
   if (state.isPlaying) return;
-  if (!state.audioCtx || !state.score) return;
+  if (!state.score) return;
   const model = state.scoreStripModel;
   if (!model) return;
   const col = model.beatColumns[beatIdx];
   if (!col || col.notes.length === 0) return;
 
-  const ctx = state.audioCtx;
-  if (ctx.state === 'suspended') ctx.resume();
+  const ctx = ensureAudioCtx();
   const beatDuration = 60 / state.tempo;
   const startTime = ctx.currentTime + 0.02;
 
@@ -1979,7 +1980,7 @@ function startPlayback() {
   // Scanhead + playhead animation (uses full score for timing)
   const totalBeats = Math.max(...state.score.notes.map((n) => n.startBeat + n.durationBeats), 1);
   const totalDuration = totalBeats * beatDuration;
-  animateScanhead(startTime, totalDuration, totalBeats, beatDuration);
+  animateScanhead(startTime, totalDuration, totalBeats);
 
   // Auto-stop at end
   const endTimer = setTimeout(() => {
@@ -1988,35 +1989,40 @@ function startPlayback() {
   state.scheduledSources.push({ stop: () => clearTimeout(endTimer) });
 }
 
-function animateScanhead(startTime, totalDuration, totalBeats, beatDuration) {
-  const scanhead = dom['scanhead'];
-  scanhead.hidden = false;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reducedMotion) {
-    scanhead.hidden = true;
+// Use exactly the same band as the optical sampler. Read the melody from
+// the final score so scale quantization and counterpoint adjustments are visible.
+function showScanBand(beat) {
+  const { width, height } = state.artwork;
+  const band = scanBand(width, height, state.features.length, state.scanMode, beat);
+  const overlay = dom['scanhead'];
+  overlay.hidden = !band;
+  if (!band) {
+    dom['now-playing'].textContent = `Beat ${beat + 1} | Sustained notes`;
     return;
   }
+  const radial = state.scanMode === 'radial';
+  overlay.classList.toggle('radial', radial);
+  overlay.style.setProperty('--start', `${100 * band.start / band.extent}%`);
+  overlay.style.setProperty('--end', `${100 * band.end / band.extent}%`);
+  const column = state.scoreStripModel.beatColumns[beat];
+  const { hue, contrast } = column.feature;
+  const melody = column.notes.find(n => n.voice === 'melody');
+  const region = `${radial ? 'Ring' : 'Band'} ${beat + 1}/${state.features.length}`;
+  const muted = !audibilityMap(state.mixer).melody;
+  const note = melody ? `Melody ${melody.pitchName}${muted ? ' (muted)' : ''}` : 'Melody rests';
+  dom['now-playing'].textContent = `${region} | Hue ${Math.round(hue)}° + contrast ${contrast.toFixed(2)} → ${note}`;
+}
 
+function animateScanhead(startTime, totalDuration, totalBeats) {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = state.audioCtx;
   const tick = () => {
-    if (!state.isPlaying) {
-      scanhead.hidden = true;
-      return;
-    }
-    const elapsed = ctx.currentTime - startTime;
-    const progress = Math.max(0, Math.min(1, elapsed / totalDuration));
+    if (!state.isPlaying) return;
+    const progress = Math.max(0, Math.min(1, (ctx.currentTime - startTime) / totalDuration));
     const beat = progress * totalBeats;
-
-    if (state.scanMode === 'radial') {
-      scanhead.classList.add('radial');
-      scanhead.style.transform = `rotate(${progress * 360}deg)`;
-    } else {
-      scanhead.classList.remove('radial');
-      scanhead.style.left = `${progress * 100}%`;
-    }
-    updateScoreStripPlayhead(beat);
-    dom['now-playing'].textContent = `Beat ${Math.floor(beat) + 1} / ${totalBeats}`;
-    state.scanheadRAF = requestAnimationFrame(tick);
+    // Keep the score and text in sync even when the moving overlay is disabled.
+    updateScoreStripPlayhead(reducedMotion.matches ? Math.floor(beat) : beat);
+    if (progress < 1) state.scanheadRAF = requestAnimationFrame(tick);
   };
   state.scanheadRAF = requestAnimationFrame(tick);
 }
@@ -2084,8 +2090,8 @@ function togglePlayback() {
 function handleCanvasClick(e) {
   const canvas = dom['art-canvas'];
   const rect = canvas.getBoundingClientRect();
-  const x = Math.floor(((e.clientX - rect.left) / rect.width) * canvas.width);
-  const y = Math.floor(((e.clientY - rect.top) / rect.height) * canvas.height);
+  const x = Math.max(0, Math.min(canvas.width - 1, Math.floor((e.clientX - rect.left) / rect.width * canvas.width)));
+  const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((e.clientY - rect.top) / rect.height * canvas.height)));
 
   if (state.engine === 'voronoi') {
     // Drop a new focal seed
@@ -2456,12 +2462,16 @@ function copyShareLink() {
     engineParams: state.engineParams,
     renderOptions: state.renderOptions,
   });
-  const url = `${window.location.origin}${window.location.pathname}${hash}`;
   const btn = dom['copy-link'];
+  if (!hash) {
+    btn.textContent = `Link limit is ${MAX_LINK_POINTS} taps`;
+    setTimeout(() => { btn.textContent = 'Copy Link'; }, 2400);
+    return;
+  }
+  const url = `${window.location.origin}${window.location.pathname}${hash}`;
   const done = () => {
-    const prev = btn.textContent;
     btn.textContent = 'Copied!';
-    setTimeout(() => { btn.textContent = prev; }, 1600);
+    setTimeout(() => { btn.textContent = 'Copy Link'; }, 1600);
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(done).catch(() => fallbackCopy(url, done));
@@ -2500,7 +2510,7 @@ const DEMO_STEPS = [
   },
   {
     title: 'Optical-to-Harmonic Sonification',
-    body: 'The scanner reads luminance, contrast, symmetry, and hue from the artwork per beat, then quantizes them to your chosen scale across bass, pad, melody, and bell voices. Press Play to hear it. Audio only starts on your click.',
+    body: 'Press Play and follow the gold ring from the center of the glass. Each ring gives the melody a hue and contrast. The first four notes form a theme that the other voices echo. Try Kyoto to scan horizontal bands, or select a beat in the score to hear it on its own.',
   },
   {
     title: 'Aesthetics Telemetry',
