@@ -413,55 +413,14 @@ export function voiceLeadingOverlaySvg(vlModel, stripModel, options = {}) {
     }
   }
 
-  // Build a per-beat position lookup: for each voice at each beat, compute
-  // the (x, y) center of the sounding note within its lane on the strip.
-  // A note sounds at beat b if startBeat <= b < startBeat + durationBeats.
-  // We need the score's notes to know which note sounds at each beat, so
-  // we reconstruct from the strip model's noteRects (which carry startBeat
-  // and durationBeats) and lane geometry.
-  const notePosByVoiceBeat = {};
-
-  // Index noteRects by voice for quick lookup
-  const rectsByVoice = {};
-  for (const rect of stripModel.noteRects) {
-    if (!rectsByVoice[rect.voice]) rectsByVoice[rect.voice] = [];
-    rectsByVoice[rect.voice].push(rect);
-  }
-
-  // Lane lookup by voice id
-  const laneByVoice = {};
-  for (const lane of stripModel.lanes) {
-    laneByVoice[lane.id] = lane;
-  }
-
-  const totalBeats = stripModel.totalBeats;
-  for (let beat = 0; beat < totalBeats; beat++) {
-    for (const voiceId of VL_VOICE_ORDER) {
-      const rects = rectsByVoice[voiceId];
-      if (!rects) continue;
-      const lane = laneByVoice[voiceId];
-      if (!lane) continue;
-
-      // Find the note rect sounding at this beat
-      const sounding = rects.find(
-        (r) => r.startBeat <= beat && beat < r.startBeat + r.durationBeats
-      );
-      if (!sounding) continue;
-
-      // x: center of the beat column
-      const cx = stripModel.leftPad + (beat + 0.5) * stripModel.beatW;
-
-      // y: center of the note within its lane, using the same pitch
-      // positioning formula as the strip model
-      const range = lane.pitchRange;
-      const span = range.max - range.min;
-      const pitchT = span > 0 ? (sounding.midi - range.min) / span : 0.5;
-      const noteH = Math.max(3, lane.height - 6);
-      const noteY = lane.y + 3 + (1 - pitchT) * (lane.height - 6 - noteH);
-      const cy = noteY + noteH / 2;
-
-      notePosByVoiceBeat[`${voiceId}:${beat}`] = { cx, cy };
-    }
+  // Follow the analyzed pitch, even when several notes overlap in one
+  // voice. Use the rendered rectangles as the sole source of geometry.
+  function position(voice, beat, midi) {
+    const rect = stripModel.noteRects.find(r => r.voice === voice && r.midi === midi &&
+      r.startBeat <= beat && beat < r.startBeat + r.durationBeats);
+    if (!rect) return null;
+    const col = stripModel.beatColumns[beat];
+    return { cx: col.x + Math.min(col.w, rect.x + rect.w - col.x) / 2, cy: rect.y + rect.h / 2 };
   }
 
   const parts = [];
@@ -477,15 +436,10 @@ export function voiceLeadingOverlaySvg(vlModel, stripModel, options = {}) {
       // Skip pairs where either voice is muted/soloed-out
       if (!audible[pair.voiceA] || !audible[pair.voiceB]) continue;
 
-      const keyA0 = `${pair.voiceA}:${t.fromBeat}`;
-      const keyA1 = `${pair.voiceA}:${t.toBeat}`;
-      const keyB0 = `${pair.voiceB}:${t.fromBeat}`;
-      const keyB1 = `${pair.voiceB}:${t.toBeat}`;
-
-      const posA0 = notePosByVoiceBeat[keyA0];
-      const posA1 = notePosByVoiceBeat[keyA1];
-      const posB0 = notePosByVoiceBeat[keyB0];
-      const posB1 = notePosByVoiceBeat[keyB1];
+      const posA0 = position(pair.voiceA, t.fromBeat, pair.midiA0);
+      const posA1 = position(pair.voiceA, t.toBeat, pair.midiA1);
+      const posB0 = position(pair.voiceB, t.fromBeat, pair.midiB0);
+      const posB1 = position(pair.voiceB, t.toBeat, pair.midiB1);
 
       if (!posA0 || !posA1 || !posB0 || !posB1) continue;
 

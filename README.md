@@ -30,6 +30,7 @@ Devpost: https://innovart2027.devpost.com/
 - 5 musical scales: Pentatonic Major, Dorian, Lydian, Hirajoshi, Baroque Minor
 - Web Audio API playback with filtered triangle/sine/FM bell synths and stereo delay
 - Audio starts only on user click, never autoplays
+- Select **Hear a ring** on Cathedral and tap the center, then a corner. Each tap stops playback and previews the corresponding beat without editing the picture. Select **Add a cell** to draw again. Coral uses **Plant a seed**. Kyoto and Celestial listen on every tap. Kyoto reads horizontal bands from the top.
 
 ### Fugal Imitative Counterpoint (default ON)
 
@@ -71,6 +72,7 @@ A crisp, color-coded SVG piano-roll strip that renders the deterministic 4-voice
 - **Scale name + mode**: live readout of scale, root pitch, tempo, fugal/parallel mode, note count
 - **Note pitch/beat grid**: bar lines every 4 beats, per-beat columns, pitch position within each voice lane
 - During playback or beat inspection, a gold outline marks the sampled ring or horizontal band. The transport shows its hue and contrast alongside the resulting melody pitch. Reduced motion keeps the text and skips the overlay.
+- **Pitch contours** use a separate range for each voice. Higher notes sit higher in their lane. Motion lines follow the lowest sounding pitch when notes overlap in one voice.
 - **Click-to-inspect**: clicking any beat column shows exact note pitches plus luminance/hue/contrast/symmetry readout in pure `textContent`, and auditions that beat's notes
 - **Export Score SVG**: one-click download of the score strip as a standalone, XML-escaped SVG file
 - Built with safe `createElementNS` DOM APIs (zero raw `innerHTML`), works fully offline, degrades cleanly with `prefers-reduced-motion`
@@ -139,7 +141,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v19-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v20-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -162,7 +164,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1395 deterministic Node unit tests
+tests/                  1403 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -172,7 +174,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1395 tests)
+# Run tests (1403 tests)
 npm test
 
 # Run static checks
@@ -183,13 +185,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1395 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
+`npm test` runs 1403 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1395 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1403 unit tests.
 
 ## Browser Support
 

@@ -22,7 +22,7 @@ export const STRIP = {
   width: 480,
   headerH: 28,
   legendH: 20,
-  laneH: 22,
+  laneH: 34,
   laneGap: 2,
   gridTop: 48,
   beatLabelH: 14,
@@ -95,7 +95,7 @@ export function buildScoreStripModel(score, features, options = {}) {
   const laneGap = STRIP.laneGap;
   const gridH = STRIP_VOICES.length * laneH + (STRIP_VOICES.length - 1) * laneGap;
   const beatLabelY = gridTop + gridH + 2;
-  const H = beatLabelY + STRIP.beatLabelH + 4;
+  const H = beatLabelY + STRIP.beatLabelH + 14;
 
   // Per-voice pitch range across the whole score (for lane-relative y positioning)
   const voicePitchRange = {};
@@ -107,7 +107,7 @@ export function buildScoreStripModel(score, features, options = {}) {
       const midis = vNotes.map((n) => n.midi);
       const min = Math.min(...midis);
       const max = Math.max(...midis);
-      voicePitchRange[v.id] = { min, max: Math.max(max, min + 1) };
+      voicePitchRange[v.id] = { min, max };
     }
   }
 
@@ -129,7 +129,8 @@ export function buildScoreStripModel(score, features, options = {}) {
     const span = range.max - range.min;
     // Higher pitch = higher in the lane (smaller y)
     const pitchT = span > 0 ? (note.midi - range.min) / span : 0.5;
-    const noteH = Math.max(3, laneH - 6);
+    // Leave vertical travel for pitch, including in the exported SVG.
+    const noteH = 8;
     const y = lane.y + 3 + (1 - pitchT) * (laneH - 6 - noteH);
     const x = leftPad + note.startBeat * beatW;
     const w = Math.max(2, note.durationBeats * beatW - 1);

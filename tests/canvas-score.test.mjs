@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeFugueHash, decodeFugueHash, MAX_LINK_POINTS } from '../src/engine/share.js';
 import { generateArtwork } from '../src/engine/generators.js';
-import { extractFeatures, scanBand, sonify } from '../src/engine/sonifier.js';
+import { canvasAction } from '../src/app.js';
+import { buildScoreStripModel, scoreStripSvgString } from '../src/engine/scorestrip.js';
+import { buildVoiceLeadingModel, voiceLeadingOverlaySvg } from '../src/engine/voiceleading.js';
+import { beatAtPixel, extractFeatures, scanBand, sonify } from '../src/engine/sonifier.js';
 import { PRESETS } from '../src/engine/presets.js';
 
 const cathedral = PRESETS[0];
@@ -103,4 +106,92 @@ test('a bright center only lights the first ring, including on a rectangular ima
   const f = extractFeatures(pixels, 60, 80, { beats: 5, scanMode: 'radial' });
   assert.ok(f[0].luminance > 0);
   assert.ok(f.slice(1).every(x => x.luminance === 0));
+});
+
+test('drawing stays the default on glass and chemicals, and listening follows the scan mode', () => {
+  for (const engine of ['voronoi', 'reaction-diffusion']) {
+    const draw = canvasAction(engine, 'radial', false);
+    assert.equal(draw.listening, false);
+    assert.equal(draw.editLabel, engine === 'voronoi' ? 'Add a cell' : 'Plant a seed');
+    assert.equal(draw.listenLabel, 'Hear a ring');
+    assert.equal(canvasAction(engine, 'scanline', true).listening, true);
+    assert.equal(canvasAction(engine, 'scanline', true).listenLabel, 'Hear a band');
+  }
+});
+
+test('ink and epicycles audition without a drawing tool, even after an editable preset', () => {
+  for (const engine of ['lsystem', 'epicycles']) {
+    const tool = canvasAction(engine, 'radial', false);
+    assert.equal(tool.editLabel, null);
+    assert.equal(tool.listening, true);
+  }
+});
+
+test('ring taps cover the center, exact boundaries and farthest corner', () => {
+  const tap = (x, y) => beatAtPixel(60, 80, 5, 'radial', x, y);
+  assert.equal(tap(30, 40), 0);
+  assert.equal(tap(39, 40), 0);
+  assert.equal(tap(36, 48), 1);
+  assert.equal(tap(30, 10), 3);
+  assert.equal(tap(0, 0), 4);
+  assert.equal(tap(59, 79), 4);
+});
+
+test('a tap selects the exact sampled row band on both canvas grids', () => {
+  for (const size of [240, 480]) {
+    for (let y = 0; y < size; y++) {
+      const beat = beatAtPixel(size, size, 13, 'scanline', size - 1, y);
+      const { start, end } = scanBand(size, size, 13, 'scanline', beat);
+      assert.ok(y >= start && y < end);
+    }
+  }
+});
+
+test('outside taps and missing images cannot select a phantom beat', () => {
+  for (const [x, y] of [[-1, 0], [0, -1], [0, 80], [60, 0], [NaN, 0]]) {
+    assert.equal(beatAtPixel(60, 80, 5, 'radial', x, y), null);
+  }
+  assert.equal(beatAtPixel(60, 80, 0, 'scanline', 3, 4), null);
+});
+
+function note(voice, midi, startBeat, durationBeats = 1) {
+  return { voice, midi, startBeat, durationBeats, velocity: 90 };
+}
+
+test('pitch rises within each lane and a single repeated pitch stays centered', () => {
+  const notes = [note('melody', 60, 0), note('melody', 64, 1), note('melody', 72, 2),
+    note('bass', 40, 0), note('bass', 40, 1)];
+  const model = buildScoreStripModel({ notes }, []);
+  const [low, mid, high, bass, repeated] = model.noteRects;
+  assert.ok(low.y > mid.y && mid.y > high.y);
+  assert.equal(bass.y, repeated.y);
+  const lane = model.lanes.find(l => l.id === 'bass');
+  assert.equal(bass.y + bass.h / 2, lane.y + lane.height / 2);
+  for (const r of model.noteRects) {
+    const l = model.lanes.find(item => item.id === r.voice);
+    assert.ok(r.y >= l.y && r.y + r.h <= l.y + l.height);
+  }
+});
+
+test('score SVG preserves the pitch contours and separates the footer from beat numbers', () => {
+  const notes = [note('pad', 64, 0), note('pad', 57, 1)];
+  const model = buildScoreStripModel({ notes }, []);
+  const svg = scoreStripSvgString(model);
+  for (const r of model.noteRects) {
+    assert.ok(svg.includes(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"`));
+  }
+  assert.ok(model.height - 4 >= model.beatLabelY + 20);
+});
+
+test('motion lines track the analyzed lower note when a higher bell is still ringing', () => {
+  const score = { beats: 2, notes: [note('bell', 84, 0, 2), note('bell', 79, 1),
+    note('bass', 42, 0), note('bass', 45, 1)] };
+  const model = buildScoreStripModel(score, []);
+  const svg = voiceLeadingOverlaySvg(buildVoiceLeadingModel(score), model);
+  const [high, low, bass, next] = model.noteRects;
+  const center = r => (r.y + r.h / 2).toFixed(1);
+  assert.ok(high.y < low.y && bass.y > next.y);
+  for (const [a, b] of [[high, low], [bass, next]]) {
+    assert.ok(svg.split('\n').some(line => line.includes(`y1="${center(a)}"`) && line.includes(`y2="${center(b)}"`)));
+  }
 });

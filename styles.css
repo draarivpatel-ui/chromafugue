@@ -454,7 +454,8 @@ directly, no spacing exception needed), 44px touch target on mobile. */
 .stage-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  padding-top: 14px;
+  gap: 10px;
   align-items: center;
 }
 
@@ -507,11 +508,47 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   transition: box-shadow 0.3s ease;
 }
 
+/* Canvas actions */
+.canvas-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.canvas-tools button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.canvas-tools button[aria-pressed="true"] {
+  background: var(--bg-input);
+  border: 2px solid var(--accent);
+  padding: 5px 11px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.canvas-tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Transport */
 .transport {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
   width: 100%;
   max-width: 480px;
   flex-wrap: wrap;
@@ -1482,6 +1519,7 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   .demo-launch,
   .theme-toggle,
   .transport,
+  .canvas-tools,
   .scanhead,
   .export-grid,
   .preset-bar,

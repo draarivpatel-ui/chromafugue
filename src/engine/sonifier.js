@@ -67,8 +67,21 @@ export function scanBand(width, height, beats, scanMode, beat) {
     const extent = Math.sqrt((width / 2) ** 2 + (height / 2) ** 2);
     return { start: (beat / beats) * extent, end: ((beat + 1) / beats) * extent, extent };
   }
-  const rows = height / beats;
-  return { start: Math.floor(beat * rows), end: Math.floor((beat + 1) * rows), extent: height };
+  // Multiply first so a fractional row count cannot drop the last row.
+  return { start: Math.floor(beat * height / beats), end: Math.floor((beat + 1) * height / beats), extent: height };
+}
+
+// Invert the sampler at an artwork pixel. The corner itself belongs to
+// the last ring. Row boundaries must use the sampler's integer rounding.
+export function beatAtPixel(width, height, beats, scanMode, x, y) {
+  if (!Number.isInteger(beats) || beats < 1 || !Number.isFinite(x) || !Number.isFinite(y) ||
+      x < 0 || y < 0 || x >= width || y >= height) return null;
+  const distance = scanMode === 'radial' ? Math.hypot(x - width / 2, y - height / 2) : y;
+  for (let beat = 0; beat < beats; beat++) {
+    const band = scanBand(width, height, beats, scanMode, beat);
+    if (distance < band.end || beat === beats - 1) return beat;
+  }
+  return null;
 }
 
 /**

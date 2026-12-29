@@ -2,7 +2,7 @@
  * ChromaFugue v8 tests.
  * Verifies: Tonnetz / Pitch-Class Harmonic Orbit module (pitch-class analysis,
  * interval spectrum, chord trajectory, filter stats, SVG serializer, JSON export),
- * safe-DOM construction, chromafugue-v19-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v20-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -695,9 +695,9 @@ for (const preset of PRESETS) {
 // SW v16 parity
 // ---------------------------------------------------------------------------
 
-test('v8: sw.js cache name is chromafugue-v19-static', () => {
+test('v8: sw.js cache name is chromafugue-v20-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v19-static'"), 'sw.js must use v19 cache name');
+  assert.ok(sw.includes("'chromafugue-v20-static'"), 'sw.js must use v20 cache name');
 });
 
 test('v8: sw.js does not reference old v15 cache name', () => {
@@ -725,9 +725,9 @@ test('v8: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v8: check.mjs asserts chromafugue-v19 cache prefix', () => {
+test('v8: check.mjs asserts chromafugue-v20 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v19'), 'check.mjs must validate v19 prefix');
+  assert.ok(check.includes('chromafugue-v20'), 'check.mjs must validate v20 prefix');
 });
 
 // ---------------------------------------------------------------------------

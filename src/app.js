@@ -5,7 +5,7 @@
  */
 
 import { generateArtwork, artworkFingerprint, PALETTES } from './engine/generators.js';
-import { scanBand, sonify, SCALES, SCALE_NAMES, VOICES } from './engine/sonifier.js';
+import { beatAtPixel, scanBand, sonify, SCALES, SCALE_NAMES, VOICES } from './engine/sonifier.js';
 import { computeTelemetry } from './engine/harmony.js';
 import { PRESETS, getPreset } from './engine/presets.js';
 import {
@@ -102,6 +102,7 @@ const state = {
   fugalMode: true,
   engineParams: {},
   renderOptions: {},
+  listenOnTap: false,
   // Generated data
   artwork: null, // { pixels, width, height, meta }
   features: null,
@@ -154,6 +155,7 @@ function cacheDom() {
     'scale-select', 'tempo-slider', 'tempo-value', 'root-select',
     'fugal-toggle', 'fugal-mode-label',
     'generate-btn', 'art-canvas', 'scanhead', 'play-btn', 'play-icon', 'play-label',
+    'canvas-action', 'canvas-edit', 'canvas-listen',
     'volume-slider', 'now-playing', 'piano-roll',
     'score-strip', 'score-strip-legend', 'score-strip-scale', 'score-strip-readout',
     'beat-scrubber', 'beat-prev', 'beat-next', 'beat-scrubber-position',
@@ -540,6 +542,7 @@ function generate() {
 
   // Draw to canvas
   drawArtwork();
+  updateCanvasTools();
 
   // Sonify
   const sonifyOpts = {
@@ -1348,13 +1351,15 @@ function renderScoreStrip(options = {}) {
 
   // Build SVG via safe createElementNS
   const W = model.width;
-  const H = model.height;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  // Only the standalone export needs room for a title, legend and footer.
+  const top = model.gridTop - 6;
+  const H = model.beatLabelY + 14 - top;
+  svg.setAttribute('viewBox', `0 ${top} ${W} ${H}`);
   svg.setAttribute('width', String(W));
   svg.setAttribute('height', String(H));
 
   // Background
-  svg.appendChild(svgEl('rect', { width: W, height: H, fill: 'var(--bg)', rx: 6 }));
+  svg.appendChild(svgEl('rect', { y: top, width: W, height: H, fill: 'var(--bg)', rx: 6 }));
 
   // Beat grid lines + active column highlight group
   const gridGroup = svgEl('g', { id: 'score-strip-grid' });
@@ -2087,11 +2092,44 @@ function togglePlayback() {
 // Canvas interaction (paint seeds / drop focal points)
 // ---------------------------------------------------------------------------
 
+// Engines without drawing tools always audition. Preserve the visitor's
+// choice when moving between editable artworks.
+export function canvasAction(engine, scanMode, listenOnTap) {
+  const editLabel = engine === 'voronoi' ? 'Add a cell' :
+    engine === 'reaction-diffusion' ? 'Plant a seed' : null;
+  const listenLabel = scanMode === 'radial' ? 'Hear a ring' : 'Hear a band';
+  return { editLabel, listenLabel, listening: !editLabel || listenOnTap };
+}
+
+function updateCanvasTools() {
+  const edit = dom['canvas-edit'];
+  const listen = dom['canvas-listen'];
+  const { editLabel, listenLabel, listening } = canvasAction(state.engine, state.scanMode, state.listenOnTap);
+  edit.hidden = listen.hidden = !editLabel;
+  edit.textContent = editLabel;
+  listen.textContent = listenLabel;
+  edit.setAttribute('aria-pressed', String(!listening));
+  listen.setAttribute('aria-pressed', String(listening));
+  dom['canvas-action'].textContent = editLabel ? 'Tap artwork to' : `Tap the artwork to ${listenLabel.toLowerCase()}`;
+  const action = listening ? listenLabel : editLabel;
+  dom['art-canvas'].setAttribute('aria-label', `Generative artwork. ${action} by tapping the image.`);
+}
+
 function handleCanvasClick(e) {
   const canvas = dom['art-canvas'];
   const rect = canvas.getBoundingClientRect();
   const x = Math.max(0, Math.min(canvas.width - 1, Math.floor((e.clientX - rect.left) / rect.width * canvas.width)));
   const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((e.clientY - rect.top) / rect.height * canvas.height)));
+
+  if (canvasAction(state.engine, state.scanMode, state.listenOnTap).listening) {
+    const beat = beatAtPixel(canvas.width, canvas.height, state.features.length, state.scanMode, x, y);
+    if (beat === null) return;
+    // A tap takes over from playback or a previous preview.
+    if (state.scheduledSources.length) stopPlayback();
+    applyPlayheadBeat(beat);
+    auditionBeat(beat);
+    return;
+  }
 
   if (state.engine === 'voronoi') {
     // Drop a new focal seed
@@ -2506,7 +2544,7 @@ const DEMO_STEPS = [
   },
   {
     title: 'Four Mathematical Engines',
-    body: 'Gray-Scott reaction-diffusion PDE, Lloyd-relaxed Voronoi tessellation, deterministic L-system botanicals, and Fourier epicycle spirographs. Every engine is seeded for exact reproducibility. Click the canvas to paint seeds or drop focal points.',
+    body: 'Gray-Scott reaction-diffusion PDE, Lloyd-relaxed Voronoi tessellation, deterministic L-system botanicals, and Fourier epicycle spirographs. Every engine is seeded for exact reproducibility. Tap the artwork to hear a ring or band. On glass and reaction-diffusion, choose between listening and adding a cell or seed.',
   },
   {
     title: 'Optical-to-Harmonic Sonification',
@@ -2659,6 +2697,14 @@ function bindEvents() {
     if (state.masterGain) {
       state.masterGain.gain.value = state.volume;
     }
+  });
+  dom['canvas-edit'].addEventListener('click', () => {
+    state.listenOnTap = false;
+    updateCanvasTools();
+  });
+  dom['canvas-listen'].addEventListener('click', () => {
+    state.listenOnTap = true;
+    updateCanvasTools();
   });
   dom['art-canvas'].addEventListener('click', handleCanvasClick);
   dom['score-strip'].addEventListener('click', handleScoreStripClick);
