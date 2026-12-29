@@ -993,6 +993,13 @@ function updateChoirIntervalReadout() {
 
   const beat = state.scrubberBeat >= 0 ? state.scrubberBeat : 0;
   const sonority = classifyLiveSonority(state.score.notes, beat, state.choir.mixer);
+  const { soloed } = state.choir.mixer;
+  if (sonority && sonority.singleVoice && !CHOIR_VOICE_IDS.some((id) => soloed[id])) {
+    // One voice sounding on its own is not a solo the listener asked for.
+    const voice = CHOIR_VOICES.find((v) => v.id === sonority.singleVoice);
+    readoutEl.textContent = `${voice.label} alone on this beat`;
+    return;
+  }
   readoutEl.textContent = formatChoirIntervalReadout(sonority);
 }
 

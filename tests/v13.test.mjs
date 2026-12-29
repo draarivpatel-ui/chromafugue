@@ -13,7 +13,7 @@
  *   (mixer-aware: muted/soloed-out voices excluded)
  * - Stained-glass spotlight model (bloom/dim per voice, intensity, anySolo)
  * - Format readout (pure ASCII, zero em/en dashes)
- * - SW chromafugue-v16-static parity and choir.js precache
+ * - SW chromafugue-v17-static parity and choir.js precache
  * - app.js wiring (choir imports, keyboard handler, gain ramp constant,
  *   per-voice gain routing in playNote)
  * - index.html choir strip structure and styles.css 44px tap targets
@@ -643,17 +643,17 @@ test('v13: formatChoirIntervalReadout output has no em/en dashes', () => {
 });
 
 // ---------------------------------------------------------------------------
-// SW chromafugue-v16-static parity
+// SW chromafugue-v17-static parity
 // ---------------------------------------------------------------------------
 
-test('v13: sw.js cache name is chromafugue-v16-static', () => {
+test('v13: sw.js cache name is chromafugue-v17-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v16-static'"), 'sw.js must use the v16 cache name');
+  assert.ok(sw.includes("'chromafugue-v17-static'"), 'sw.js must use the v16 cache name');
 });
 
 test('v13: sw.js does not reference the old v15 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v15-static'), 'sw.js must not reference v15');
+  assert.ok(!sw.includes('chromafugue-v16-static'), 'sw.js must not reference v15');
 });
 
 test('v13: sw.js precaches choir.js', () => {
@@ -669,9 +669,9 @@ test('v13: sw.js precache list has 22 entries (21 + choir.js)', () => {
   assert.equal(entries.length, 22, 'precache list must have 22 entries');
 });
 
-test('v13: check.mjs asserts the chromafugue-v16 cache prefix', () => {
+test('v13: check.mjs asserts the chromafugue-v17 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v16'), 'check.mjs must validate the v16 prefix');
+  assert.ok(check.includes('chromafugue-v17'), 'check.mjs must validate the v16 prefix');
 });
 
 // ---------------------------------------------------------------------------

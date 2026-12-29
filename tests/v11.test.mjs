@@ -12,7 +12,7 @@
  *   DynamicsCompressorNode limiter wired before the destination; worst-case
  *   4-voice + delay peak verified to stay below 0 dBFS after limiting.
  * - P2-2: auditionBeat guarded against layering notes during active playback.
- * - SW chromafugue-v16-static parity and preset fingerprint / MIDI byte-count
+ * - SW chromafugue-v17-static parity and preset fingerprint / MIDI byte-count
  *   invariance (all 6 presets, byte-identical with v10).
  */
 
@@ -436,22 +436,22 @@ test('v11: DEVPOST submission pack states the deadline with timezone', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Service worker chromafugue-v16-static parity
+// Service worker chromafugue-v17-static parity
 // ---------------------------------------------------------------------------
 
-test('v11: sw.js cache name is chromafugue-v16-static', () => {
+test('v11: sw.js cache name is chromafugue-v17-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v16-static'"), 'sw.js must use the v16 cache name');
+  assert.ok(sw.includes("'chromafugue-v17-static'"), 'sw.js must use the v16 cache name');
 });
 
 test('v11: sw.js does not reference the old v15 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v15-static'), 'sw.js must not reference v14');
+  assert.ok(!sw.includes('chromafugue-v16-static'), 'sw.js must not reference v14');
 });
 
-test('v11: check.mjs asserts the chromafugue-v16 cache prefix', () => {
+test('v11: check.mjs asserts the chromafugue-v17 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v16'), 'check.mjs must validate the v16 prefix');
+  assert.ok(check.includes('chromafugue-v17'), 'check.mjs must validate the v16 prefix');
 });
 
 test('v11: sw.js still precaches all 22 shell and engine files', () => {
@@ -465,8 +465,8 @@ test('v11: sw.js still precaches all 22 shell and engine files', () => {
 test('v11: README and DEVPOST pack reference the v16 cache name', () => {
   const readme = readProjectFile('README.md');
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
-  assert.ok(readme.includes('chromafugue-v16-static'), 'README must reference v16 cache');
-  assert.ok(devpost.includes('chromafugue-v16-static'), 'DEVPOST must reference v16 cache');
+  assert.ok(readme.includes('chromafugue-v17-static'), 'README must reference v16 cache');
+  assert.ok(devpost.includes('chromafugue-v17-static'), 'DEVPOST must reference v16 cache');
 });
 
 // ---------------------------------------------------------------------------
