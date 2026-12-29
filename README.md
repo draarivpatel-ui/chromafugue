@@ -126,20 +126,20 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 
 - **PNG**: high-resolution (2x upscaled) artwork image
 - **SVG**: vector export for Voronoi, L-System, and Epicycles engines
-- **MIDI**: standard Type-0 binary `.mid` file built purely in JS
+- **MIDI**: standard Type-0 binary `.mid` file built purely in JS, with stuck-note prevention at the serialization boundary (same-start duplicates deduplicated, overlapping same-channel same-pitch notes clamped so at most one note sounds per channel and pitch)
 - **JSON**: deterministic composition with params, note events, telemetry, and hash
 - **Gallery Poster**: 1200x1600 framed exhibition poster SVG with exact Voronoi vector geometry and a typographic colophon strip (palette, engine, polygon count, scale, root, tempo, fugal mode, answer interval, seed, fingerprint). Fully self-contained vector, XML-escaped text, zero external fonts.
 - **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
 - **Harmonic Analysis JSON**: deterministic export of the full Tonnetz analysis including pitch-class counts, interval spectrum, filter statistics, and beat-by-beat chord trajectory.
 - **Exhibition Plate**: museum-grade 1200x1600 SVG plate pairing artwork geometry, Tonnetz orbit fingerprint, preset title (standing alone), consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII, zero em/en dashes.
-- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal.
+- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal, engine params scoped to the declared engine, lsystem ink/paper/wash render options included.
 
 ## Architecture
 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v17-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v18-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -162,7 +162,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1352 deterministic Node unit tests
+tests/                  1382 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -172,7 +172,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1352 tests)
+# Run tests (1382 tests)
 npm test
 
 # Run static checks
@@ -183,13 +183,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1352 unit tests and `npm run check` runs 235 static checks (0 errors, 0 warnings).
+`npm test` runs 1382 unit tests and `npm run check` runs 239 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1352 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1382 unit tests.
 
 ## Browser Support
 

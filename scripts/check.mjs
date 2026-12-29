@@ -361,10 +361,10 @@ console.log('\n11. Service worker cache prefix:');
 const swPath = join(ROOT, 'sw.js');
 if (existsSync(swPath)) {
   const swContent = readFileSync(swPath, 'utf-8');
-  if (swContent.includes('chromafugue-v17')) {
-    pass('sw.js uses chromafugue-v17 cache prefix');
+  if (swContent.includes('chromafugue-v18')) {
+    pass('sw.js uses chromafugue-v18 cache prefix');
   } else {
-    fail('sw.js missing chromafugue-v17 cache prefix');
+    fail('sw.js missing chromafugue-v18 cache prefix');
   }
 }
 

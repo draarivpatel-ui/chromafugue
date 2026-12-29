@@ -617,9 +617,9 @@ test('v5: extractFugueHash returns null when absent', () => {
 // SW v8 cache name
 // ---------------------------------------------------------------------------
 
-test('v5: sw.js cache name is chromafugue-v17-static', () => {
+test('v5: sw.js cache name is chromafugue-v18-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v17-static'"), 'sw.js must use v16 cache name');
+  assert.ok(sw.includes("'chromafugue-v18-static'"), 'sw.js must use v16 cache name');
 });
 
 test('v5: sw.js precaches share.js', () => {
@@ -650,4 +650,81 @@ test('v5: app.js imports share module', () => {
 test('v5: app.js imports galleryPosterSvg', () => {
   const app = readProjectFile('src/app.js');
   assert.ok(app.includes('galleryPosterSvg'), 'app.js must import galleryPosterSvg');
+});
+
+// ---------------------------------------------------------------------------
+// #fugue= hash: per-engine param scoping and lsystem render options
+// ---------------------------------------------------------------------------
+
+test('v5: decode ignores engine params that belong to a different engine', () => {
+  const decoded = decodeFugueHash('#fugue=v=1~e=voronoi~ec=14~pt=1024~it=5000~ik=1,2,3~ww=14~cp=48');
+  assert.ok(decoded !== null);
+  assert.equal(decoded.engineParams.epicycleCount, undefined);
+  assert.equal(decoded.engineParams.points, undefined);
+  assert.equal(decoded.engineParams.iterations, undefined);
+  assert.equal(decoded.renderOptions.inkColor, undefined);
+  assert.equal(decoded.renderOptions.washiWash, undefined);
+  assert.equal(decoded.engineParams.cellCount, 48);
+});
+
+test('v5: decode maps shared hash keys per active engine', () => {
+  const rd = decodeFugueHash('#fugue=v=1~e=reaction-diffusion~it=5000');
+  assert.ok(rd !== null);
+  assert.equal(rd.engineParams.iterations, 5000);
+  const ls = decodeFugueHash('#fugue=v=1~e=lsystem~it=6');
+  assert.ok(ls !== null);
+  assert.equal(ls.engineParams.iterations, 6);
+});
+
+test('v5: decode resolves engine params regardless of key order', () => {
+  // The e= pair appears after the engine param it governs.
+  const decoded = decodeFugueHash('#fugue=v=1~cp=99~bw=4~e=voronoi');
+  assert.ok(decoded !== null);
+  assert.equal(decoded.engineParams.cellCount, 99);
+  assert.equal(decoded.renderOptions.borderWidth, 4);
+});
+
+test('v5: lsystem render options round-trip through the share hash', () => {
+  const state = makeTestState({
+    engine: 'lsystem',
+    activePresetId: 'kyoto-ink-etude',
+    palette: 'kyoto',
+    scaleName: 'Hirajoshi',
+    tempo: 66,
+    rootMidi: 60,
+    scanMode: 'scanline',
+    engineParams: { iterations: 6, angle: 18, curl: 0.12, taper: 0.78, seed: 3017 },
+    renderOptions: { inkColor: [25, 20, 35], paperColor: [242, 236, 224], washiWash: 14 },
+  });
+  const hash = encodeFugueHash(state);
+  const decoded = decodeFugueHash(hash);
+  assert.ok(decoded !== null);
+  assert.deepEqual(decoded.renderOptions.inkColor, [25, 20, 35]);
+  assert.deepEqual(decoded.renderOptions.paperColor, [242, 236, 224]);
+  assert.equal(decoded.renderOptions.washiWash, 14);
+});
+
+test('v5: decode clamps lsystem render option values', () => {
+  const decoded = decodeFugueHash('#fugue=v=1~e=lsystem~ik=300,-5,20~pc=0,128,255~ww=999');
+  assert.ok(decoded !== null);
+  assert.deepEqual(decoded.renderOptions.inkColor, [255, 0, 20]);
+  assert.deepEqual(decoded.renderOptions.paperColor, [0, 128, 255]);
+  assert.equal(decoded.renderOptions.washiWash, 64);
+});
+
+test('v5: decode rejects malformed lsystem color triplets silently', () => {
+  for (const bad of ['ik=1,2', 'ik=1,2,3,4', 'ik=a,b,c', 'ik=,,', 'ik=']) {
+    const decoded = decodeFugueHash(`#fugue=v=1~e=lsystem~${bad}`);
+    assert.ok(decoded !== null, `${bad}: decode should still succeed`);
+    assert.equal(decoded.renderOptions.inkColor, undefined, `${bad}: malformed triplet rejected`);
+  }
+});
+
+test('v5: lsystem render option keys are ignored for other engines', () => {
+  const decoded = decodeFugueHash('#fugue=v=1~e=epicycles~ik=1,2,3~pc=4,5,6~ww=14~ec=14');
+  assert.ok(decoded !== null);
+  assert.equal(decoded.renderOptions.inkColor, undefined);
+  assert.equal(decoded.renderOptions.paperColor, undefined);
+  assert.equal(decoded.renderOptions.washiWash, undefined);
+  assert.equal(decoded.engineParams.epicycleCount, 14);
 });

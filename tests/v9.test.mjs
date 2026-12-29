@@ -3,7 +3,7 @@
  * Verifies: Live SATB Playhead Sync module (beat resolution, mixer-aware
  * pitch-class illumination, scrubber model), Exhibition Plate SVG export
  * (pure-ASCII guard, voice-range summary, orbit fingerprint, plate builder),
- * safe-DOM construction, chromafugue-v17-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v18-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -62,7 +62,7 @@ const EXPECTED_FINGERPRINTS = {
 const EXPECTED_MIDI_BYTES = {
   'cathedral-fugue': 357,
   'coral-reef-pulse': 356,
-  'kyoto-ink-etude': 431,
+  'kyoto-ink-etude': 429,
   'celestial-waltz': 295,
   'aurora-nocturne': 359,
   'bauhaus-canon': 358,
@@ -861,9 +861,9 @@ for (const preset of PRESETS) {
 // SW v16 parity
 // ---------------------------------------------------------------------------
 
-test('v9: sw.js cache name is chromafugue-v17-static', () => {
+test('v9: sw.js cache name is chromafugue-v18-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v17-static'"), 'sw.js must use v16 cache name');
+  assert.ok(sw.includes("'chromafugue-v18-static'"), 'sw.js must use v16 cache name');
 });
 
 test('v9: sw.js does not reference old v15 cache name', () => {
@@ -896,9 +896,9 @@ test('v9: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v9: check.mjs asserts chromafugue-v17 cache prefix', () => {
+test('v9: check.mjs asserts chromafugue-v18 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v17'), 'check.mjs must validate v16 prefix');
+  assert.ok(check.includes('chromafugue-v18'), 'check.mjs must validate v16 prefix');
 });
 
 // ---------------------------------------------------------------------------

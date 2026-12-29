@@ -37,6 +37,18 @@ const NUM = (min, max, integer) => (raw) => {
 
 const ENUM = (allowed) => (raw) => (allowed.includes(raw) ? raw : null);
 
+// Decode an "r,g,b" color triplet, clamping each channel to [0, 255].
+// Returns null (reject the key) unless exactly three non-empty finite
+// numbers are present.
+const RGB = (raw) => {
+  const parts = String(raw).split(',');
+  if (parts.length !== 3) return null;
+  if (parts.some((p) => p.trim() === '')) return null;
+  const channels = parts.map((p) => Number(p));
+  if (!channels.every((c) => Number.isFinite(c))) return null;
+  return channels.map((c) => Math.round(clamp(c, 0, 255)));
+};
+
 const RULES = {
   v:   { encode: 'v',   decode: ENUM([FUGUE_HASH_VERSION]) },
   e:   { encode: 'e',   decode: ENUM(VALID_ENGINES) },
@@ -65,22 +77,37 @@ const RULES = {
   pt:  { encode: 'pt',  decode: NUM(128, 2048, true) },  // epicycles points
   br:  { encode: 'br',  decode: NUM(40, 200, true) },    // epicycles baseRadius
   hb:  { encode: 'hb',  decode: NUM(1, 5, true) },       // epicycles harmonicBase
+  ik:  { encode: 'ik',  decode: RGB },                    // lsystem inkColor [r,g,b]
+  pc:  { encode: 'pc',  decode: RGB },                    // lsystem paperColor [r,g,b]
+  ww:  { encode: 'ww',  decode: NUM(0, 64, true) },      // lsystem washiWash
 };
 
 // Map from app state keys to hash keys for engine params.
 const ENGINE_PARAM_KEYS = {
   voronoi: { cellCount: 'cp', lloydSteps: 'ls', borderWidth: 'bw' },
   'reaction-diffusion': { iterations: 'it', f: 'fd', k: 'kl', seedCount: 'sn' },
-  lsystem: { iterations: 'it', angle: 'an', curl: 'cu', taper: 'tp' },
+  lsystem: { iterations: 'it', angle: 'an', curl: 'cu', taper: 'tp', inkColor: 'ik', paperColor: 'pc', washiWash: 'ww' },
   epicycles: { epicycleCount: 'ec', points: 'pt', baseRadius: 'br', harmonicBase: 'hb' },
 };
 
-// Reverse map: hash key -> state param name (per engine).
-const HASH_TO_PARAM = {};
+// State params that live in renderOptions rather than engineParams.
+const RENDER_OPTION_PARAMS = new Set(['borderWidth', 'inkColor', 'paperColor', 'washiWash']);
+
+// Every hash key that carries an engine-specific param.
+const ENGINE_HASH_KEYS = new Set();
+for (const mapping of Object.values(ENGINE_PARAM_KEYS)) {
+  for (const hashKey of Object.values(mapping)) ENGINE_HASH_KEYS.add(hashKey);
+}
+
+// Reverse map: hash key -> state param name, scoped per engine so a hash
+// can only set params that belong to its declared engine.
+const HASH_TO_PARAM_BY_ENGINE = {};
 for (const [engine, mapping] of Object.entries(ENGINE_PARAM_KEYS)) {
+  const reverse = {};
   for (const [param, hashKey] of Object.entries(mapping)) {
-    HASH_TO_PARAM[hashKey] = { engine, param };
+    reverse[hashKey] = param;
   }
+  HASH_TO_PARAM_BY_ENGINE[engine] = reverse;
 }
 
 // ---------------------------------------------------------------------------
@@ -127,11 +154,17 @@ export function encodeFugueHash(state) {
   // Engine-specific params
   const mapping = ENGINE_PARAM_KEYS[state.engine] || {};
   for (const [param, hashKey] of Object.entries(mapping)) {
-    let val;
-    if (param === 'borderWidth') {
-      val = state.renderOptions?.[param];
-    } else {
-      val = state.engineParams?.[param];
+    const val = RENDER_OPTION_PARAMS.has(param)
+      ? state.renderOptions?.[param]
+      : state.engineParams?.[param];
+    if (Array.isArray(val)) {
+      // RGB triplet (e.g. lsystem inkColor): encode as "r,g,b" with each
+      // channel clamped to [0, 255] so decoding round-trips exactly.
+      if (val.length === 3 && val.every((c) => Number.isFinite(c))) {
+        const rgb = val.map((c) => Math.round(clamp(c, 0, 255))).join(',');
+        parts.push(`${hashKey}=${encodeURIComponent(rgb)}`);
+      }
+      continue;
     }
     if (val !== undefined && val !== null && Number.isFinite(Number(val))) {
       parts.push(`${hashKey}=${encodeURIComponent(String(val))}`);
@@ -168,6 +201,10 @@ export function decodeFugueHash(hash) {
   };
   let hasVersion = false;
   let hasEngine = false;
+  // Engine-param values are collected during the scan and resolved after
+  // it, once the declared engine is known (the e= pair may appear
+  // anywhere in the hash). Last value wins for duplicate keys.
+  const pendingEngineParams = new Map();
 
   for (const pair of body.split('~')) {
     const eqIdx = pair.indexOf('=');
@@ -199,18 +236,28 @@ export function decodeFugueHash(hash) {
     if (key === 'sm') { result.scanMode = decoded; continue; }
     if (key === 'p') { result.activePresetId = decoded; continue; }
 
-    // Engine-specific param
-    const paramInfo = HASH_TO_PARAM[key];
-    if (paramInfo) {
-      if (paramInfo.param === 'borderWidth') {
-        result.renderOptions[paramInfo.param] = decoded;
-      } else {
-        result.engineParams[paramInfo.param] = decoded;
-      }
+    // Engine-specific param: defer resolution until the active engine is
+    // known so params are scoped per engine.
+    if (ENGINE_HASH_KEYS.has(key)) {
+      pendingEngineParams.set(key, decoded);
     }
   }
 
   if (!hasVersion || !hasEngine) return null;
+
+  // Resolve engine params against the declared engine only: a hash can
+  // never set params that belong to a different engine.
+  const reverse = HASH_TO_PARAM_BY_ENGINE[result.engine] || {};
+  for (const [hashKey, value] of pendingEngineParams) {
+    const param = reverse[hashKey];
+    if (!param) continue; // belongs to another engine: ignore silently
+    if (RENDER_OPTION_PARAMS.has(param)) {
+      result.renderOptions[param] = value;
+    } else {
+      result.engineParams[param] = value;
+    }
+  }
+
   return result;
 }
 

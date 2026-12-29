@@ -60,18 +60,81 @@ export function buildMidi(notes, options = {}) {
     bytes: [0xff, 0x03, trackName.length, ...trackName],
   });
 
-  // Note events
-  for (const note of notes) {
+  // Resolve note events in tick space before emitting anything. Per
+  // (channel, pitch) the serialized stream must never contain two
+  // simultaneously sounding notes: exact same-start duplicates are
+  // deduplicated (keeping the longer note) and any earlier note that
+  // would still be sounding when the next same-pitch note begins is
+  // clamped to release first. This happens only at the MIDI
+  // serialization boundary; the canonical score is never mutated.
+  const records = notes.map((note, index) => {
     const startTick = Math.round(note.startBeat * ticksPerBeat);
     const endTick = Math.round((note.startBeat + note.durationBeats) * ticksPerBeat);
-    const channel = note.channel & 0x0f;
-    const midi = note.midi & 0x7f;
-    const vel = Math.max(1, Math.min(127, note.velocity)) & 0x7f;
+    return {
+      index,
+      startTick,
+      // Every Note On gets a matching Note Off at a strictly later tick,
+      // even for zero or negative duration input.
+      endTick: Math.max(endTick, startTick + 1),
+      channel: note.channel & 0x0f,
+      midi: note.midi & 0x7f,
+      vel: Math.max(1, Math.min(127, note.velocity)) & 0x7f,
+      dropped: false,
+    };
+  });
 
+  // Group by (channel, pitch) and make each group strictly monophonic.
+  const groups = new Map();
+  for (const rec of records) {
+    const key = rec.channel * 128 + rec.midi;
+    const group = groups.get(key);
+    if (group) group.push(rec);
+    else groups.set(key, [rec]);
+  }
+
+  for (const group of groups.values()) {
+    // Sort by start tick; the index tiebreak keeps equal starts in
+    // original score order on every JS engine.
+    group.sort((a, b) => a.startTick - b.startTick || a.index - b.index);
+
+    // Deduplicate exact same-start duplicates, keeping the longer note.
+    const kept = [];
+    for (const rec of group) {
+      const prev = kept[kept.length - 1];
+      if (prev && prev.startTick === rec.startTick) {
+        if (rec.endTick > prev.endTick) {
+          prev.dropped = true;
+          kept[kept.length - 1] = rec;
+        } else {
+          rec.dropped = true;
+        }
+        continue;
+      }
+      kept.push(rec);
+    }
+
+    // Clamp overlaps: an earlier note must release before the next
+    // same-pitch note begins, and never shorter than one tick. When the
+    // clamp lands exactly on the next start tick, the event ordering
+    // below (Note Off strictly before Note On at the same tick) still
+    // keeps the active count at most one.
+    for (let i = 0; i < kept.length - 1; i++) {
+      const earlier = kept[i];
+      const next = kept[i + 1];
+      if (earlier.endTick > next.startTick) {
+        earlier.endTick = Math.max(earlier.startTick + 1, next.startTick - 1);
+      }
+    }
+  }
+
+  // Note events, emitted in original score order so scores without
+  // duplicates or overlaps serialize byte-identically to before.
+  for (const rec of records) {
+    if (rec.dropped) continue;
     // Note On: 0x90 | channel, midi, velocity
-    events.push({ tick: startTick, bytes: [0x90 | channel, midi, vel] });
+    events.push({ tick: rec.startTick, bytes: [0x90 | rec.channel, rec.midi, rec.vel] });
     // Note Off: 0x80 | channel, midi, 0
-    events.push({ tick: endTick, bytes: [0x80 | channel, midi, 0] });
+    events.push({ tick: rec.endTick, bytes: [0x80 | rec.channel, rec.midi, 0] });
   }
 
   // Sort by tick, note-off before note-on at same tick

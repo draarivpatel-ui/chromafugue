@@ -398,7 +398,7 @@ const EXPECTED_FINGERPRINTS = {
 const EXPECTED_MIDI_BYTES = {
   'cathedral-fugue': 357,
   'coral-reef-pulse': 356,
-  'kyoto-ink-etude': 431,
+  'kyoto-ink-etude': 429,
   'celestial-waltz': 295,
   'aurora-nocturne': 359,
   'bauhaus-canon': 358,
