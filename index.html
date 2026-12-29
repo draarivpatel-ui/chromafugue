@@ -140,6 +140,18 @@
         </div>
         <span class="now-playing" id="now-playing" aria-live="polite"></span>
       </div>
+
+      <!-- 4-Voice Choir Solo/Mute Strip + Live Stained-Glass Spotlight -->
+      <div class="choir-panel" role="group" aria-label="4-voice choir solo and mute strip">
+        <div class="choir-header">
+          <span class="choir-title">Choir Spotlight</span>
+          <button id="choir-mode-toggle" class="choir-mode-toggle" type="button" aria-pressed="false" aria-label="Toggle between solo mode and mute mode">Mode: Solo</button>
+        </div>
+        <div class="choir-strip" id="choir-strip" role="group" aria-label="Voice solo and mute pills. Keys 1 to 4 toggle voices, key 0 restores all.">
+          <!-- Choir voice pills injected by app.js via safe DOM APIs -->
+        </div>
+        <p class="choir-interval-readout" id="choir-interval-readout" aria-live="polite">Play or scrub to hear the live interval.</p>
+      </div>
       <div class="score-strip-wrap">
         <div class="score-strip-header">
           <span class="score-strip-title" id="score-strip-scale" aria-live="polite"></span>

@@ -2,7 +2,7 @@
  * ChromaFugue v7 tests.
  * Verifies: 4-voice mute/solo mixer state machine, live counterpoint audit
  * math (consonance %, parallel 5th/8ve detection, range spans, pitch-class
- * count), safe-DOM construction, chromafugue-v15-static SW parity, and
+ * count), safe-DOM construction, chromafugue-v16-static SW parity, and
  * preset-hash / MIDI byte-count / consonance invariance (all 6 presets).
  */
 
@@ -654,17 +654,17 @@ for (const preset of PRESETS) {
 }
 
 // ---------------------------------------------------------------------------
-// SW v15 parity
+// SW v16 parity
 // ---------------------------------------------------------------------------
 
-test('v7: sw.js cache name is chromafugue-v15-static', () => {
+test('v7: sw.js cache name is chromafugue-v16-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v15-static'"), 'sw.js must use v15 cache name');
+  assert.ok(sw.includes("'chromafugue-v16-static'"), 'sw.js must use v16 cache name');
 });
 
-test('v7: sw.js does not reference old v14 cache name', () => {
+test('v7: sw.js does not reference old v15 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v14-static'), 'sw.js must not reference v14');
+  assert.ok(!sw.includes('chromafugue-v15-static'), 'sw.js must not reference v14');
 });
 
 test('v7: sw.js precaches mixer.js', () => {
@@ -692,9 +692,9 @@ test('v7: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v7: check.mjs asserts chromafugue-v15 cache prefix', () => {
+test('v7: check.mjs asserts chromafugue-v16 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v15'), 'check.mjs must validate v15 prefix');
+  assert.ok(check.includes('chromafugue-v16'), 'check.mjs must validate v16 prefix');
 });
 
 // ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@
  *   the notated end (computeAdsrTimes unit tests plus playNote wiring).
  * - P2-6: measured telemetry parity (consonance 52/76/85/92/83/97,
  *   zero parallel perfects) across tests, README, and DEVPOST pack.
- * - SW chromafugue-v15-static parity and preset fingerprint / MIDI
+ * - SW chromafugue-v16-static parity and preset fingerprint / MIDI
  *   byte-count invariance (all 6 presets, byte-identical with v11).
  */
 
@@ -557,17 +557,17 @@ test('v12: index.html audit note reflects zero parallel perfects', () => {
 });
 
 // ---------------------------------------------------------------------------
-// SW chromafugue-v15-static parity
+// SW chromafugue-v16-static parity
 // ---------------------------------------------------------------------------
 
-test('v12: sw.js cache name is chromafugue-v15-static', () => {
+test('v12: sw.js cache name is chromafugue-v16-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v15-static'"), 'sw.js must use the v15 cache name');
+  assert.ok(sw.includes("'chromafugue-v16-static'"), 'sw.js must use the v16 cache name');
 });
 
-test('v12: sw.js does not reference the old v14 cache name', () => {
+test('v12: sw.js does not reference the old v15 cache name', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(!sw.includes('chromafugue-v14-static'), 'sw.js must not reference v14');
+  assert.ok(!sw.includes('chromafugue-v15-static'), 'sw.js must not reference v15');
 });
 
 test('v12: sw.js precaches the new shared modules', () => {
@@ -576,27 +576,27 @@ test('v12: sw.js precaches the new shared modules', () => {
   assert.ok(sw.includes('src/engine/envelope.js'), 'sw.js must precache envelope.js');
 });
 
-test('v12: sw.js precache list keeps all 21 entries', () => {
+test('v12: sw.js precache list keeps all 22 entries', () => {
   const sw = readProjectFile('sw.js');
   const listMatch = sw.match(/const PRECACHE_URLS = \[([^\]]*)\]/);
   assert.ok(listMatch, 'PRECACHE_URLS must exist');
   const entries = listMatch[1].match(/'[^']+'/g) || [];
-  assert.equal(entries.length, 21, 'precache list must keep all 21 entries');
+  assert.equal(entries.length, 22, 'precache list must keep all 22 entries');
 });
 
-test('v12: check.mjs asserts the chromafugue-v15 cache prefix', () => {
+test('v12: check.mjs asserts the chromafugue-v16 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v15'), 'check.mjs must validate the v15 prefix');
+  assert.ok(check.includes('chromafugue-v16'), 'check.mjs must validate the v16 prefix');
 });
 
-test('v12: README and DEVPOST reference the v15 cache name with no stale names', () => {
+test('v12: README and DEVPOST reference the v16 cache name with no stale names', () => {
   const readme = readProjectFile('README.md');
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
-  assert.ok(readme.includes('chromafugue-v15-static'), 'README must reference the v15 cache');
-  assert.ok(devpost.includes('chromafugue-v15-static'), 'DEVPOST must reference the v15 cache');
+  assert.ok(readme.includes('chromafugue-v16-static'), 'README must reference the v16 cache');
+  assert.ok(devpost.includes('chromafugue-v16-static'), 'DEVPOST must reference the v16 cache');
   for (const [name, content] of [['README', readme], ['DEVPOST', devpost]]) {
     for (const m of content.matchAll(/chromafugue-v\d+-static/g)) {
-      assert.equal(m[0], 'chromafugue-v15-static', `${name} mentions stale cache ${m[0]}`);
+      assert.equal(m[0], 'chromafugue-v16-static', `${name} mentions stale cache ${m[0]}`);
     }
   }
 });

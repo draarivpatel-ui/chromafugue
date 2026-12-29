@@ -71,6 +71,18 @@ import {
   formatVoiceLeadingSummary,
   voiceLeadingOverlaySvg,
 } from './engine/voiceleading.js';
+import {
+  CHOIR_VOICES,
+  CHOIR_VOICE_IDS,
+  CHOIR_GAIN_RAMP_SECONDS,
+  createChoirState,
+  activateChoirPill,
+  toggleChoirMode,
+  resolveChoirShortcut,
+  classifyLiveSonority,
+  computeSpotlightModel,
+  formatChoirIntervalReadout,
+} from './engine/choir.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -102,6 +114,10 @@ const state = {
   // Mixer
   mixer: createMixerState(),
   counterpointAudit: null,
+  // Choir Solo/Mute Strip + Stained-Glass Spotlight
+  choir: createChoirState('solo'),
+  choirSpotlight: null,
+  choirVoiceGains: null,
   // Tonnetz / Harmonic Orbit
   tonnetzModel: null,
   tonnetzFilter: 'all',
@@ -143,6 +159,7 @@ function cacheDom() {
     'beat-scrubber', 'beat-prev', 'beat-next', 'beat-scrubber-position',
     'voice-leading-toggle', 'voice-leading-readout', 'voice-leading-summary',
     'mixer-grid', 'mixer-reset', 'audit-readout', 'audit-value',
+    'choir-strip', 'choir-mode-toggle', 'choir-interval-readout',
     'tonnetz-svg', 'tonnetz-filters', 'tonnetz-readout', 'export-harmonic-json',
     'tel-entropy', 'tel-harmony', 'tel-harmony-type', 'tel-symmetry',
     'tel-bilateral', 'tel-radial', 'tel-thirds', 'tel-consonance',
@@ -211,6 +228,7 @@ function init() {
   buildPresetButtons();
   buildEngineButtons();
   buildMixerUI();
+  buildChoirUI();
   buildTonnetzFilters();
   bindEvents();
   initTheme();
@@ -562,6 +580,9 @@ function generate() {
   updateAuditReadout();
   renderTonnetz();
   updateVoiceLeadingReadout();
+  updateChoirUI();
+  updateChoirSpotlight();
+  updateChoirIntervalReadout();
   dom['play-btn'].disabled = false;
   updateNowPlayingIdle();
 }
@@ -655,7 +676,13 @@ function handleMixerToggle(voiceId, action) {
   } else if (action === 'solo') {
     state.mixer = toggleSolo(state.mixer, voiceId);
   }
+  // Keep the choir strip in sync (it shares the same underlying mixer).
+  state.choir = { ...state.choir, mixer: state.mixer };
   updateMixerUI();
+  updateChoirUI();
+  updateChoirSpotlight();
+  updateChoirIntervalReadout();
+  applyChoirGainRouting();
   renderScoreStrip({ preservePlayhead: true });
   updateAuditReadout();
   renderTonnetz();
@@ -675,7 +702,12 @@ function handleMixerToggle(voiceId, action) {
  */
 function handleMixerReset() {
   state.mixer = resetMixer();
+  state.choir = { ...state.choir, mixer: state.mixer };
   updateMixerUI();
+  updateChoirUI();
+  updateChoirSpotlight();
+  updateChoirIntervalReadout();
+  applyChoirGainRouting();
   renderScoreStrip({ preservePlayhead: true });
   updateAuditReadout();
   renderTonnetz();
@@ -731,6 +763,218 @@ function updateAuditReadout() {
   const audit = computeCounterpointAudit(audibleNotes);
   state.counterpointAudit = audit;
   valueEl.textContent = formatAuditReadout(audit);
+}
+
+// ---------------------------------------------------------------------------
+// 4-Voice Choir Solo/Mute Strip + Live Stained-Glass Spotlight
+// ---------------------------------------------------------------------------
+
+/**
+ * Build the choir strip UI: one color-coded pill per SATB voice plus an
+ * "All" restore pill. Uses safe DOM construction (createElement +
+ * textContent, zero innerHTML with dynamic data). Pills are >= 44px for
+ * WCAG 2.5.8. Clicking a pill solos (or mutes in mute mode); Shift+click
+ * does the opposite. Keyboard shortcuts 1-4 toggle voices, 0 restores all.
+ */
+function buildChoirUI() {
+  const container = dom['choir-strip'];
+  if (!container) return;
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  for (const voice of CHOIR_VOICES) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'choir-pill';
+    pill.dataset.voice = voice.id;
+    pill.textContent = `${voice.shortcut} ${voice.label}`;
+    pill.setAttribute('aria-pressed', 'false');
+    pill.setAttribute('aria-label', `${voice.label} voice pill. Key ${voice.shortcut} toggles. Shift+click for the opposite action.`);
+    pill.addEventListener('click', (e) => handleChoirPill(voice.id, e.shiftKey));
+    container.appendChild(pill);
+  }
+
+  // All-voices restore pill
+  const allPill = document.createElement('button');
+  allPill.type = 'button';
+  allPill.className = 'choir-pill choir-pill-all';
+  allPill.dataset.voice = 'all';
+  allPill.textContent = '0 All';
+  allPill.setAttribute('aria-label', 'Restore all four voices. Key 0.');
+  allPill.addEventListener('click', () => handleChoirPill('all', false));
+  container.appendChild(allPill);
+}
+
+/**
+ * Handle a choir pill activation from click or keyboard.
+ * Updates choir state, refreshes the UI, applies live Web Audio gain
+ * routing with a 15ms click-free ramp, updates the canvas spotlight,
+ * and refreshes the live interval readout.
+ *
+ * @param {string} target - voice id or 'all'
+ * @param {boolean} shiftKey - whether Shift was held
+ */
+function handleChoirPill(target, shiftKey) {
+  state.choir = activateChoirPill(state.choir, target, shiftKey);
+  // The choir strip drives the same underlying mixer state so the score
+  // strip, tonnetz, audit, and voice leading all stay in sync.
+  state.mixer = state.choir.mixer;
+  updateChoirUI();
+  updateMixerUI();
+  renderScoreStrip({ preservePlayhead: true });
+  updateAuditReadout();
+  renderTonnetz();
+  updateVoiceLeadingReadout();
+  applyChoirGainRouting();
+  updateChoirSpotlight();
+  updateChoirIntervalReadout();
+  if (state.scrubberBeat >= 0) {
+    syncTonnetzPlayhead(state.scrubberBeat);
+  }
+  if (state.isPlaying) {
+    startPlayback();
+  }
+}
+
+/**
+ * Handle the choir mode toggle button (Solo mode <-> Mute mode).
+ */
+function handleChoirModeToggle() {
+  state.choir = toggleChoirMode(state.choir);
+  updateChoirUI();
+}
+
+/**
+ * Handle a keyboard shortcut for the choir strip.
+ * Keys 1-4 toggle the corresponding voice, key 0 restores all voices.
+ * Returns true if the key was handled.
+ *
+ * @param {KeyboardEvent} e
+ * @returns {boolean}
+ */
+function handleChoirKeydown(e) {
+  // Ignore when focus is in a text input or select.
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
+
+  const target = resolveChoirShortcut(e.key);
+  if (!target) return false;
+  e.preventDefault();
+  handleChoirPill(target, e.shiftKey);
+  return true;
+}
+
+/**
+ * Sync choir pill visual states with the current choir/mixer state.
+ * Built with pure classList and setAttribute, zero innerHTML.
+ */
+function updateChoirUI() {
+  const container = dom['choir-strip'];
+  if (!container) return;
+  const spotlight = computeSpotlightModel(state.choir.mixer);
+  state.choirSpotlight = spotlight;
+
+  for (const pill of container.querySelectorAll('.choir-pill')) {
+    const voiceId = pill.dataset.voice;
+    if (voiceId === 'all') continue;
+
+    const vState = spotlight.voices[voiceId];
+    const isMuted = !!state.choir.mixer.muted[voiceId];
+    const isSoloed = !!state.choir.mixer.soloed[voiceId];
+    const isAudible = vState ? vState.state === 'bloom' : true;
+
+    pill.classList.toggle('choir-pill-dimmed', !isAudible);
+    pill.classList.toggle('choir-pill-active', isSoloed || (isAudible && spotlight.anySolo));
+    pill.classList.toggle('choir-pill-muted', isMuted);
+    pill.setAttribute('aria-pressed', String(isSoloed || isMuted));
+  }
+
+  // Update mode toggle button
+  const modeBtn = dom['choir-mode-toggle'];
+  if (modeBtn) {
+    const isMuteMode = state.choir.mode === 'mute';
+    modeBtn.setAttribute('aria-pressed', String(isMuteMode));
+    modeBtn.textContent = isMuteMode ? 'Mode: Mute' : 'Mode: Solo';
+  }
+}
+
+/**
+ * Apply live Web Audio gain routing for the current choir/mixer state.
+ * Each voice gets its own GainNode between the note gain and the master.
+ * Solo/mute changes ramp the per-voice gain over 15ms for click-free
+ * transitions. No-op when audio has not been initialized yet.
+ */
+function applyChoirGainRouting() {
+  if (!state.audioCtx) return;
+  const ctx = state.audioCtx;
+  const now = ctx.currentTime;
+  const audible = computeSpotlightModel(state.choir.mixer);
+
+  // Lazily create per-voice gain nodes on first use.
+  if (!state.choirVoiceGains) {
+    state.choirVoiceGains = {};
+    for (const id of CHOIR_VOICE_IDS) {
+      const g = ctx.createGain();
+      g.gain.value = 1.0;
+      g.connect(state.masterGain);
+      state.choirVoiceGains[id] = g;
+    }
+  }
+
+  // Ramp each voice gain to its target over 15ms (click-free).
+  for (const id of CHOIR_VOICE_IDS) {
+    const g = state.choirVoiceGains[id];
+    if (!g) continue;
+    const target = audible.voices[id] && audible.voices[id].state === 'bloom' ? 1.0 : 0.0;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.linearRampToValueAtTime(target, now + CHOIR_GAIN_RAMP_SECONDS);
+  }
+}
+
+/**
+ * Update the stained-glass spotlight overlay on the canvas.
+ * Dims the canvas when voices are muted/soloed-out and adds a warm
+ * luminance glow proportional to the number of active voices.
+ * Uses a CSS class toggle on the canvas wrap, zero canvas pixel writes
+ * (the canonical artwork pixels are never altered).
+ */
+function updateChoirSpotlight() {
+  const wrap = dom['art-canvas'] ? dom['art-canvas'].parentElement : null;
+  if (!wrap) return;
+  const spotlight = state.choirSpotlight || computeSpotlightModel(state.choir.mixer);
+
+  // Dim the canvas proportionally when voices are silent.
+  const dimClass = 'choir-spotlight-dimmed';
+  const bloomClass = 'choir-spotlight-bloom';
+  if (spotlight.activeCount < CHOIR_VOICES.length) {
+    wrap.classList.add(dimClass);
+  } else {
+    wrap.classList.remove(dimClass);
+  }
+  if (spotlight.anySolo) {
+    wrap.classList.add(bloomClass);
+  } else {
+    wrap.classList.remove(bloomClass);
+  }
+}
+
+/**
+ * Update the live interval/consonance readout from the real active note
+ * pitches at the current playhead (or selected beat when paused).
+ * Built with pure textContent.
+ */
+function updateChoirIntervalReadout() {
+  const readoutEl = dom['choir-interval-readout'];
+  if (!readoutEl) return;
+
+  if (!state.score || state.score.notes.length === 0) {
+    readoutEl.textContent = 'Generate artwork to see the live interval.';
+    return;
+  }
+
+  const beat = state.scrubberBeat >= 0 ? state.scrubberBeat : 0;
+  const sonority = classifyLiveSonority(state.score.notes, beat, state.choir.mixer);
+  readoutEl.textContent = formatChoirIntervalReadout(sonority);
 }
 
 // ---------------------------------------------------------------------------
@@ -1211,6 +1455,7 @@ function updateScoreStripPlayhead(beat) {
     updateScrubberUI();
     renderVoiceLeadingOverlay();
     updateVoiceLeadingReadout();
+    updateChoirIntervalReadout();
   }
 }
 
@@ -1341,6 +1586,9 @@ function applyPlayheadBeat(beatIdx) {
   // Voice leading overlay + readout sync
   renderVoiceLeadingOverlay();
   updateVoiceLeadingReadout();
+
+  // Choir live interval readout sync
+  updateChoirIntervalReadout();
 }
 
 /**
@@ -1580,6 +1828,8 @@ function ensureAudioCtx() {
     state.delayNode.connect(wetGain);
     wetGain.connect(state.limiter);
     state.limiter.connect(state.audioCtx.destination);
+    // Create per-voice choir gain nodes for click-free solo/mute routing.
+    applyChoirGainRouting();
   }
   if (state.audioCtx.state === 'suspended') {
     state.audioCtx.resume();
@@ -1661,7 +1911,14 @@ function playNote(ctx, destination, note, startTime, beatDuration) {
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(destination);
+  // Route through the per-voice choir gain node when available so
+  // solo/mute applies a click-free 15ms ramp without restarting sources.
+  const choirGain = state.choirVoiceGains && state.choirVoiceGains[note.voice];
+  if (choirGain) {
+    gain.connect(choirGain);
+  } else {
+    gain.connect(destination);
+  }
 
   osc.start(startTime);
   osc.stop(startTime + env.releaseEnd + 0.1);
@@ -2355,6 +2612,8 @@ function bindEvents() {
   dom['beat-next'].addEventListener('click', () => handleScrubberStep(1));
   dom['voice-leading-toggle'].addEventListener('click', handleVoiceLeadingToggle);
   dom['mixer-reset'].addEventListener('click', handleMixerReset);
+  dom['choir-mode-toggle'].addEventListener('click', handleChoirModeToggle);
+  document.addEventListener('keydown', handleChoirKeydown);
   dom['volume-slider'].addEventListener('input', () => {
     state.volume = parseInt(dom['volume-slider'].value, 10) / 100;
     if (state.masterGain) {

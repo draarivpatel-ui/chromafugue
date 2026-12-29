@@ -107,6 +107,17 @@ A toggleable motion overlay on the score strip that visualizes how each SATB voi
 
 The inspector computes a counterpoint quality score (0-100) weighting contrary and oblique motion positively and parallel motion negatively, detects cadence resolutions where dissonance resolves to consonance at barlines, and shows a per-transition readout plus an overall summary. Its parallel-perfect detection shares the single helper in src/engine/counterpoint.js with the Counterpoint Audit, so both panels report identical counts on every preset. The overlay respects the SATB mixer (muted voices show no motion lines), syncs with the live playhead, and is built with safe DOM APIs. Toggle it with the Voice Leading button in the score strip header.
 
+### 4-Voice Choir Solo/Mute Strip + Live Stained-Glass Voice Spotlight
+
+An interactive color-coded choir control strip placed directly under the transport bar. Four tactile voice pills (Soprano, Alto, Tenor, Bass), each filled with its stained-glass pigment color, plus an All-voices restore pill. Every pill is a minimum 44x44px tap target with WCAG AA contrast in both light and dark themes.
+
+- **Click to solo** (default mode) or **click to mute** (toggle the Mode button). Shift+click always performs the opposite action.
+- **Keyboard shortcuts**: keys 1, 2, 3, 4 toggle Soprano, Alto, Tenor, Bass respectively; key 0 restores all four voices. Shortcuts are ignored while typing in form fields.
+- **Click-free Web Audio gain routing**: each voice routes through its own GainNode with a smooth 15ms linear ramp on every solo/mute change, so there are zero clicks or pops during live playback.
+- **Live Stained-Glass Spotlight**: muted or soloed-out voices dim the canvas (CSS filter, zero pixel writes to the canonical artwork) while soloed/active voices trigger a warm golden bloom glow around the canvas frame.
+- **Live interval/consonance readout**: computed directly from the real active note pitches at the playhead. Shows the outer-voice interval name and classification, for example "P5 · Consonant | Bass-Soprano" or "m7 · Tension -> Resolving | Bass-Alto". Consonant intervals: P1, m3, M3, P4, P5, m6, M6. Dissonant intervals: m2, M2, TT, m7, M7. Octave compound intervals fold to their simple equivalent.
+- **Fully additive**: solo/mute affects only live playback gain and canvas highlight. The canonical score, exported MIDI bytes, and all 6 FNV-1a composition fingerprints remain 100% bit-exact identical. The choir strip shares the same underlying mixer state as the existing Voice Mixer panel, so the score strip, Tonnetz orbit, counterpoint audit, and voice leading inspector all stay in sync.
+
 ### Exhibition Plate SVG Export
 
 One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes, XML-escaped text, and zero external references.
@@ -128,7 +139,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v15-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v16-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -150,7 +161,8 @@ src/
     voiceleading.js     Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
-tests/                  1215 deterministic Node unit tests
+    choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
+tests/                  1312 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -160,7 +172,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1215 tests)
+# Run tests (1312 tests)
 npm test
 
 # Run static checks
@@ -171,13 +183,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1215 unit tests and `npm run check` runs 221 static checks (0 errors, 0 warnings).
+`npm test` runs 1312 unit tests and `npm run check` runs 231 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1215 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1312 unit tests.
 
 ## Browser Support
 
@@ -185,7 +197,7 @@ Requires ES modules, Canvas 2D, and Web Audio API. Works in all modern browsers.
 
 ## AI Disclosure
 
-This project was developed with AI assistance (AI coding assistants). All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The full disclosure lives in DEVPOST_SUBMISSION_PACK.md.
+AI coding tools wrote most of the code and tests under Aariv's direction. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The full disclosure lives in DEVPOST_SUBMISSION_PACK.md.
 
 ## License
 

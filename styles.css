@@ -498,6 +498,18 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   transform-origin: center;
 }
 
+/* Stained-glass spotlight: dim canvas when voices are muted/soloed-out */
+.canvas-wrap.choir-spotlight-dimmed #art-canvas {
+  filter: brightness(0.55) saturate(0.6);
+  transition: filter 0.3s ease;
+}
+
+/* Stained-glass spotlight: warm bloom when a solo is active */
+.canvas-wrap.choir-spotlight-bloom {
+  box-shadow: 0 0 60px rgba(232, 176, 75, 0.35), 0 0 40px rgba(155, 126, 222, 0.15);
+  transition: box-shadow 0.3s ease;
+}
+
 /* Transport */
 .transport {
   display: flex;
@@ -545,6 +557,175 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   font-size: 0.8rem;
   color: var(--text-faint);
   font-family: var(--font-mono);
+}
+
+/* 4-Voice Choir Solo/Mute Strip + Live Stained-Glass Spotlight */
+.choir-panel {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.choir-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.choir-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.choir-mode-toggle {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 4px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  transition: all 0.15s;
+}
+
+.choir-mode-toggle:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.choir-mode-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choir-mode-toggle[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--bg);
+  border-color: var(--gold);
+}
+
+.choir-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.choir-pill {
+  border: 2px solid transparent;
+  padding: 6px 14px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 22px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.choir-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Voice-specific pigment backgrounds (dark theme) */
+.choir-pill[data-voice="bell"] {
+  background: var(--voice-bell-label);
+  color: #1a1622;
+}
+.choir-pill[data-voice="melody"] {
+  background: var(--voice-melody-label);
+  color: #1a1622;
+}
+.choir-pill[data-voice="pad"] {
+  background: var(--voice-pad-label);
+  color: #ffffff;
+}
+.choir-pill[data-voice="bass"] {
+  background: var(--voice-bass-label);
+  color: #ffffff;
+}
+
+/* Light theme pigment adjustments for WCAG AA */
+[data-theme="light"] .choir-pill[data-voice="bell"] {
+  background: #a62d38;
+  color: #ffffff;
+}
+[data-theme="light"] .choir-pill[data-voice="melody"] {
+  background: #7a5a05;
+  color: #ffffff;
+}
+[data-theme="light"] .choir-pill[data-voice="pad"] {
+  background: #24558a;
+  color: #ffffff;
+}
+[data-theme="light"] .choir-pill[data-voice="bass"] {
+  background: #56389e;
+  color: #ffffff;
+}
+
+/* Dimmed state: muted or soloed-out voice */
+.choir-pill.choir-pill-dimmed {
+  opacity: 0.35;
+  filter: saturate(0.4);
+}
+
+/* Active/soloed state: warm leading luminance ring */
+.choir-pill.choir-pill-active {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px var(--gold), 0 0 4px var(--gold);
+}
+
+/* Muted state: danger border */
+.choir-pill.choir-pill-muted {
+  border-color: var(--danger);
+  border-style: dashed;
+}
+
+/* All-voices restore pill */
+.choir-pill-all {
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.choir-pill-all:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.choir-interval-readout {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  word-break: break-word;
 }
 
 /* Interactive 4-Voice Counterpoint Score Strip */
@@ -1314,6 +1495,7 @@ directly, no spacing exception needed), 44px touch target on mobile. */
   .voice-leading-readout,
   .voice-leading-summary,
   .mixer-reset,
+  .choir-panel,
   .app-footer {
     display: none !important;
   }

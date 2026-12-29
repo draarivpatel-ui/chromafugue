@@ -19,7 +19,7 @@ The Gray-Scott reaction-diffusion model is a well-known mathematical system (pub
 
 ## AI Disclosure
 
-This project was developed with AI assistance (AI coding assistants). The AI contributed to code architecture, implementation, test writing, and documentation. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The AI did not copy code from external sources; all code was generated fresh for this project. We disclose this in the spirit of transparency and fair play.
+AI coding tools wrote most of the code and tests under Aariv's direction. The AI contributed to code architecture, implementation, test writing, and documentation. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The AI did not copy code from external sources; all code was generated fresh for this project. We disclose this in the spirit of transparency and fair play.
 
 ## Technical Highlights
 
@@ -28,8 +28,8 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Zero external URLs**: No CDN, no external fonts, no external images or audio. Fully self-contained.
 - **Offline-first**: Service worker caches all assets for full offline functionality after first visit.
 - **Fully deterministic**: Seeded mulberry32 PRNG ensures byte-identical reproduction. FNV-1a fingerprint proves it.
-- **1215 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, counterpoint voice leading inspector, pure-ASCII guards, playhead preservation across mixer and voice leading toggles, WCAG AA mute button contrast in both themes, Web Audio limiter gain staging, audition guard during playback, cross-module counterpoint agreement across both analysis panels, ADSR release envelope timing, demo video URL parity, rule-based parallel-perfect avoidance, honest music-theory copy, and SW v15 scope.
-- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v15-static).
+- **1312 unit tests**: Comprehensive test coverage of all engines, scales, exports, telemetry, fugal counterpoint, regression guards, WCAG 2.5.8 target size compliance, gallery poster SVG export, shareable link hash round-trip, interactive score strip model builder, beat-column inspection, XML escaping, preset-hash invariance, 4-voice mute/solo mixer, live counterpoint rule audit, Tonnetz harmonic orbit, live SATB playhead sync, exhibition plate SVG export, counterpoint voice leading inspector, pure-ASCII guards, playhead preservation across mixer and voice leading toggles, WCAG AA mute button contrast in both themes, Web Audio limiter gain staging, audition guard during playback, cross-module counterpoint agreement across both analysis panels, ADSR release envelope timing, demo video URL parity, rule-based parallel-perfect avoidance, honest music-theory copy, SW v16 scope, and 4-voice choir solo/mute strip with live stained-glass spotlight.
+- **PWA**: Installable as a progressive web app with manifest and service worker (chromafugue-v16-static).
 - **Gallery Poster Export**: Museum-ready 1200x1600 framed poster SVG with exact Sutherland-Hodgman Voronoi vector geometry and a typographic colophon strip. Fully self-contained vector, XML-escaped, zero external fonts.
 - **Interactive 4-Voice Counterpoint Score Strip**: A crisp, color-coded SVG piano-roll that renders the deterministic 4-voice score (Bass, Pad, Melody, Bell) with voice legend, scale name, note pitch/beat grid, and active-step highlight synchronized to the scanhead. Click any beat column to inspect exact note pitches plus luminance/hue/contrast/symmetry readout. One-click Export Score SVG. Built with safe createElementNS DOM APIs, works offline, degrades cleanly with prefers-reduced-motion.
 - **Interactive 4-Voice SATB Mute/Solo Mixer + Live Counterpoint Rule Audit**: Per-voice mute and solo toggles labeled Soprano, Alto, Tenor, and Bass, with a live audit readout showing consonance ratio, parallel fifth and octave counts, voice range spans, and unique pitch-class count. The audit reports real parallel fifth and octave counts (zero across all 6 default presets thanks to the rule-based avoidance pass in the fugal composer). Mixer state shapes playback and the audit only; the canonical score and MIDI export are never altered by mute or solo.
@@ -38,6 +38,7 @@ This project was developed with AI assistance (AI coding assistants). The AI con
 - **Exhibition Plate SVG Export**: One-click download of a museum-grade 1200x1600 SVG plate pairing the generative artwork geometry, Tonnetz harmonic orbit fingerprint, preset title (standing alone, no eyebrow, no tagline), counterpoint consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII output with zero em/en dashes.
 - **Counterpoint Voice Leading Inspector**: A toggleable motion overlay on the score strip that classifies all 6 SATB voice pairs per beat transition into 5 species-counterpoint motion types (contrary, oblique, similar, parallel, static), each color-coded on the score strip. Computes a counterpoint quality score (0-100), detects parallel perfect fifths/octaves and cadence resolutions, and shows per-transition and overall summary readouts. Its parallel-perfect detection shares one helper (src/engine/counterpoint.js) with the Counterpoint Audit, so both panels report identical counts on every preset. Respects the SATB mixer and syncs with the live playhead. Built with safe DOM APIs, zero Math.random(), zero external URLs.
 - **Shareable Composition Links**: Zero-backend `#fugue=...` URL hash encoding the full visual+musical state. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal. Judges and artists can share exact reproducible states via URL alone.
+- **4-Voice Choir Solo/Mute Strip + Live Stained-Glass Voice Spotlight**: An interactive color-coded choir control strip under the transport bar with four tactile voice pills (Soprano, Alto, Tenor, Bass) filled with stained-glass pigment colors plus an All-voices restore pill. Click to solo (or mute via the Mode toggle), Shift+click for the opposite action, keyboard shortcuts 1-4 toggle voices and 0 restores all. Click-free 15ms Web Audio gain ramps per voice. Muted voices dim the canvas while soloed voices trigger a warm golden bloom. A live interval/consonance readout computed from real active note pitches at the playhead shows labels like "P5 · Consonant" or "m7 · Tension -> Resolving". Fully additive: solo/mute never alters the canonical score, MIDI export, or FNV-1a fingerprints.
 
 ## Measured Telemetry Across All 6 Presets
 
@@ -115,7 +116,7 @@ User Input (seed, engine, palette, scale)
 ## Test Coverage
 
 ```
-1215 tests passing (0 failures)
+1312 tests passing (0 failures)
 
 Coverage areas:
 - PRNG determinism and distribution (mulberry32, FNV-1a, stable stringify)
@@ -145,7 +146,7 @@ Coverage areas:
 - 4-voice mute/solo mixer (SATB voice mapping, mute/solo toggle semantics, solo-clears-mute and mute-clears-solo rules, audibility maps, audible-note filtering, state serialization round-trip, reset, input immutability)
 - Live counterpoint rule audit (consonance ratio interval classification, parallel fifth/octave detection in similar versus contrary motion, per-voice and total range spans, unique pitch-class count, deterministic single-line readout formatting)
 - Tonnetz harmonic orbit (pitch-class counts, interval spectrum classification for all 12 semitone classes, beat-by-beat chord trajectory with cadence and subject-entry detection, five filter categories with computed percentages, chord edges at beat, deterministic model building, SVG serializer with XML escaping and light/dark themes, harmonic analysis JSON structure, WCAG AA contrast in both themes)
-- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v15 parity)
+- WCAG 2.5.8 target size (desktop #fugal-toggle >= 24px, mobile >= 44px, :focus-visible present, SW cache v16 parity)
 - Interactive score strip (model builder structure, 4 voice lanes in order, note rectangle validity, beat column coverage, bar line flags, determinism, empty/null score graceful handling)
 - Beat-column inspection (text readout, feature readout, out-of-range clamping, notes-by-voice listing, determinism, hit-testing at x coordinates)
 - Score strip SVG serializer (valid SVG, voice legend labels, scale/tempo info, note rectangles, XML escaping of malicious input, active-beat highlight, determinism, zero external URLs)
@@ -158,7 +159,7 @@ Coverage areas:
 - WCAG AA active mute button contrast (ratios computed from the actual styles.css custom properties and rule declarations, asserted >= 4.5:1 and >= 5.5:1 in both dark and light themes, regression guard against hardcoded white text)
 - Web Audio gain staging (0.22 per-voice peak gain constant, DynamicsCompressorNode limiter wired between the master and delay-wet paths and the destination, gentle limiter settings, worst-case 4-voice plus delay feedback peak verified below 0 dBFS after limiting, default-volume peak below 1.0 even before limiting)
 - Audition guard (auditionBeat no-ops as its first statement during active playback so score strip clicks never layer duplicate voices, while scrubbing still moves the playhead)
-- SW v15 scope (chromafugue-v15-static cache name, no v14 reference, mixer.js, audit.js, tonnetz.js, playhead.js, exhibition.js, voiceleading.js, counterpoint.js, and envelope.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
+- SW v16 scope (chromafugue-v16-static cache name, no v15 reference, mixer.js, audit.js, tonnetz.js, playhead.js, exhibition.js, voiceleading.js, counterpoint.js, envelope.js, and choir.js precache, chromafugue- prefix scoping, ignoreSearch: true, synchronous event.waitUntil())
 - Counterpoint voice leading inspector (motion classification for all 5 types with edge cases, voice leading analysis across all 6 SATB pairs, parallel perfect and hidden perfect detection, cadence resolution detection, model building with quality score normalization, deterministic output, input immutability, per-transition and summary readout formatting with pure-ASCII verification, SVG overlay generation with theme colors and mixer-aware filtering, XML escaping, WCAG AA contrast for all motion colors in both themes)
 - Live SATB playhead sync (beat index resolution with float/NaN/Infinity clamping, previous/next beat stepping with boundary clamping, mixer-aware sounding pitch-class computation per beat, per-voice pitch-class maps with mute/solo filtering, unified playhead state with first/last beat flags, scrubber model with disabled-state logic and position labels, input immutability, determinism)
 - Exhibition plate SVG export (pure-ASCII guard with throw on non-ASCII input, isPureAscii detection for em/en dashes and non-ASCII bytes, voice-range summary with SATB labels and semitone spans, Tonnetz orbit fingerprint SVG group with theme colors, 1200x1600 plate structure with standing-alone title, consonance ratio display, seed and FNV-1a fingerprint line, XML escaping of malicious input, light/dark theme colors, determinism, zero external URLs)
@@ -168,11 +169,12 @@ Coverage areas:
 - ADSR release envelope timing (release ramp spans exactly the release time and ends at the notated end for full-length notes, short-note compression, strict event ordering for tiny notes, non-finite input safety, playNote wiring regression guard against the doubled-release bug)
 - Demo video URL parity (live film linked in README and DEVPOST pack, zero stale or foreign YouTube IDs anywhere in docs or source)
 - Honest music-theory copy (rule-based parallel-perfect avoidance with zero parallel perfects verified across all 6 presets in README, DEVPOST pack, and the UI audit note; onset-aligned consonance metric definition in both docs)
+- 4-voice choir solo/mute strip (SATB voice descriptors with pigment colors and keyboard shortcuts, choir state machine with solo/mute pill activation, Shift+click mode inversion, All-voices restore, mode toggle, input immutability, solo-clears-mute and mute-clears-solo rules, keyboard shortcut resolution for keys 1-4 and 0 with null for unmapped/non-string input, live interval classifier for all 12 semitone classes with consonant/dissonant classification and octave compound folding, live sonority classifier from real active note pitches at the playhead with mixer-aware voice filtering and outer-voice span detection, stained-glass spotlight model with bloom/dim states and intensity scaling, format readout with zero em/en dashes, SW v16 parity with choir.js precache, app.js wiring for keyboard handler and per-voice gain routing with 15ms ramp, index.html choir strip structure, styles.css 44px tap targets and print hidden, choir module purity with zero DOM/Math.random/external URLs, preset fingerprint and MIDI byte invariance under all choir solo/mute states, live sonority integration on all 6 preset scores)
 ```
 
 ## Static Checks
 
-`npm run check` runs 221 static checks (0 errors, 0 warnings). It validates:
+`npm run check` runs 231 static checks (0 errors, 0 warnings). It validates:
 - Syntax of all JS/MJS files via `node --check`
 - Zero external runtime URLs in source
 - Zero unseeded randomness (no `Math.random()`)
@@ -183,7 +185,7 @@ Coverage areas:
 - ES module named imports resolve correctly
 - All required files exist
 - `package.json` has `"type": "module"`, test/check scripts, zero dependencies
-- Service worker uses `chromafugue-v15-static` with scoped `chromafugue-` cleanup
+- Service worker uses `chromafugue-v16-static` with scoped `chromafugue-` cleanup
 - Docs parity: DEVPOST_SUBMISSION_PACK.md and README.md reference the active SW cache name, agree on the exact total test count and static check count, list per-file test counts that sum to the total, and list every test file and engine module present on disk
 
 ## How to Run
@@ -192,7 +194,7 @@ Coverage areas:
 # Clone and enter directory
 cd chromafugue-innovart
 
-# Run tests (1215 tests)
+# Run tests (1312 tests)
 npm test
 
 # Run static checks
@@ -211,7 +213,7 @@ Or simply open `index.html` in any modern browser. No installation required.
 chromafugue-innovart/
   index.html                  Studio UI
   styles.css                  Dark/light gallery theme
-  sw.js                       Service worker (offline support, v15 cache)
+  sw.js                       Service worker (offline support, v16 cache)
   manifest.webmanifest        PWA manifest
   .nojekyll                   0-byte (for GitHub Pages)
   LICENSE                     MIT
@@ -237,6 +239,7 @@ chromafugue-innovart/
       voiceleading.js         Counterpoint voice leading inspector: motion classification, quality score, SVG overlay
       counterpoint.js         Shared integer-beat-grid sampling and perfect-interval detection for audit.js and voiceleading.js
       envelope.js             Pure ADSR envelope event timing for Web Audio scheduling
+      choir.js                4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, spotlight model
   tests/
     prng.test.mjs             42 tests
     generators.test.mjs       88 tests
@@ -253,6 +256,7 @@ chromafugue-innovart/
     v10.test.mjs             154 tests
     v11.test.mjs              50 tests
     v12.test.mjs              56 tests
+    v13.test.mjs              97 tests
   scripts/
     check.mjs                 Static analysis
     serve.mjs                 Dev server
