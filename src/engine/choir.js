@@ -209,8 +209,22 @@ export function classifyLiveSonority(notes, beat, mixerState) {
     }
   }
 
-  // Report the outer-voice span as the primary interval name, but the
-  // consonance verdict reflects ALL pairs: any dissonant pair means Tension.
+  // When any sounding pair is dissonant, report that dissonant pair directly
+  // so the interval name and Tension verdict always agree (never "P8 · Tension").
+  // When all pairs are consonant, report the outer-voice span.
+  if (anyDissonant && worstPair) {
+    return {
+      name: worstPair.name,
+      consonant: false,
+      label: `${worstPair.name} · Tension`,
+      pairVoices: worstPair.pairVoices,
+      midiLow: worstPair.midiLow,
+      midiHigh: worstPair.midiHigh,
+      singleVoice: null,
+      allPairs,
+    };
+  }
+
   const lowest = sounding[0];
   const highest = sounding[sounding.length - 1];
   const outerSemitones = highest.midi - lowest.midi;
@@ -218,8 +232,8 @@ export function classifyLiveSonority(notes, beat, mixerState) {
 
   return {
     name: outerClassified.name,
-    consonant: !anyDissonant,
-    label: anyDissonant ? `${outerClassified.name} · Tension` : outerClassified.label,
+    consonant: true,
+    label: outerClassified.label,
     pairVoices: [lowest.voice, highest.voice],
     midiLow: lowest.midi,
     midiHigh: highest.midi,

@@ -232,11 +232,11 @@ test('v14: P2-3 classifyLiveInterval(19) is P5 (octave + fifth folds)', () => {
 // P2-4: All-pairs consonance classification
 // ---------------------------------------------------------------------------
 
-test('v14: P2-4 inner-voice tritone yields Tension even when outer span is consonant', () => {
+test('v14: P2-4 inner-voice tritone yields Tension and names the dissonant pair (never P5/P8 Tension)', () => {
   const mixer = createMixerState();
   // Outer: bass(48) to bell(55) = P5 (consonant)
-  // Inner: pad(54) to bell(55) = m2 (dissonant!)
-  //        bass(48) to pad(54) = TT (dissonant!)
+  // Inner: bass(48) to pad(54) = TT (dissonant!)
+  //        pad(54) to bell(55) = m2 (dissonant!)
   const notes = [
     { voice: 'bass', midi: 48, startBeat: 0, durationBeats: 2 },
     { voice: 'pad', midi: 54, startBeat: 0, durationBeats: 2 },
@@ -245,7 +245,11 @@ test('v14: P2-4 inner-voice tritone yields Tension even when outer span is conso
   const r = classifyLiveSonority(notes, 0, mixer);
   assert.ok(r);
   assert.equal(r.consonant, false, 'inner-voice dissonance must yield Tension');
-  assert.ok(r.label.includes('Tension'), 'label must say Tension');
+  assert.equal(r.name, 'TT', 'must name the dissonant pair, not consonant outer P5');
+  assert.equal(r.label, 'TT · Tension', 'label must pair dissonant interval with Tension');
+  assert.deepEqual(r.pairVoices, ['bass', 'pad'], 'pairVoices must name the dissonant voices');
+  assert.equal(r.midiLow, 48);
+  assert.equal(r.midiHigh, 54);
   assert.ok(r.allPairs.length >= 3, 'must classify all 3 pairs');
 });
 
