@@ -19,7 +19,7 @@ The Gray-Scott reaction-diffusion model is a well-known mathematical system (pub
 
 ## AI Disclosure
 
-AI coding tools wrote most of the code and tests under solo human direction.
+AI coding tools wrote most of the code and tests.
 
 ## Technical Highlights
 
