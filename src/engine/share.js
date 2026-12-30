@@ -129,6 +129,16 @@ for (const [engine, mapping] of Object.entries(ENGINE_PARAM_KEYS)) {
   HASH_TO_PARAM_BY_ENGINE[engine] = reverse;
 }
 
+// Per-engine hard bounds applied to decoded engine params on top of the
+// generic key rules (P1-1 defense in depth, layer 1). The shared `it`
+// key allows 1..8000 generically (the reaction-diffusion slider range);
+// the L-system engine safe range is 1..7 (its UI slider range, enforced
+// again in app.js and by the hard caps in expandLSystem). Each entry is
+// [min, max] and only applies to finite numeric values.
+const ENGINE_PARAM_BOUNDS = {
+  lsystem: { iterations: [1, 7] },
+};
+
 // ---------------------------------------------------------------------------
 // Encoding
 // ---------------------------------------------------------------------------
@@ -278,13 +288,18 @@ export function decodeFugueHash(hash) {
   for (const [hashKey, value] of pendingEngineParams) {
     const param = reverse[hashKey];
     if (!param) continue; // belongs to another engine: ignore silently
+    // Clamp to the active engine's hard bounds when defined.
+    const bounds = ENGINE_PARAM_BOUNDS[result.engine]?.[param];
+    const resolved = bounds && typeof value === 'number' && Number.isFinite(value)
+      ? clamp(value, bounds[0], bounds[1])
+      : value;
     if (param === 'paintSeeds') {
       // The canvas brush always uses radius 4. Links cannot override it.
-      result.engineParams.paintSeeds = value.map(({ x, y }) => ({ x, y, r: 4 }));
+      result.engineParams.paintSeeds = resolved.map(({ x, y }) => ({ x, y, r: 4 }));
     } else if (RENDER_OPTION_PARAMS.has(param)) {
-      result.renderOptions[param] = value;
+      result.renderOptions[param] = resolved;
     } else {
-      result.engineParams[param] = value;
+      result.engineParams[param] = resolved;
     }
   }
 

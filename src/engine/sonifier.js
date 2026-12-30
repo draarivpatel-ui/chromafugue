@@ -52,6 +52,15 @@ export const CONSONANCE_RATIOS = {
   minorSixth: 8.0 / 5.0,
 };
 
+/**
+ * Hard upper bound on sonification beats (P2-1 guard). Sits above every
+ * valid value: built-in presets use 12 or 16 beats and share-hash links
+ * clamp beats to 1..64. Non-finite, non-positive, or larger counts are
+ * treated as zero beats so hostile direct calls terminate instantly
+ * instead of looping forever.
+ */
+export const MAX_SONIFY_BEATS = 256;
+
 // ---------------------------------------------------------------------------
 // Feature extraction from pixels
 // ---------------------------------------------------------------------------
@@ -97,7 +106,10 @@ export function beatAtPixel(width, height, beats, scanMode, x, y) {
  * @returns {Array<{beat, luminance, contrast, symmetry, hue, saturation}>}
  */
 export function extractFeatures(pixels, width, height, options = {}) {
-  const { beats = 16, scanMode = 'radial' } = options;
+  const { scanMode = 'radial' } = options;
+  // P2-1 guard: sanitize the beat count before any loop uses it.
+  let beats = options.beats === undefined ? 16 : options.beats;
+  if (!Number.isFinite(beats) || beats <= 0 || beats > MAX_SONIFY_BEATS) beats = 0;
   const features = [];
 
   for (let beat = 0; beat < beats; beat++) {
@@ -325,6 +337,14 @@ export function transposeDiatonic(midi, scale, rootMidi, degrees) {
  * @returns {number} MIDI note within range, same pitch class
  */
 export function fitToVoiceRange(midi, minMidi, maxMidi) {
+  // P2-2 guard: a non-finite pitch or range bound would spin the
+  // octave-shift loops forever (Infinity never crosses a finite bound).
+  // Bail out immediately with a finite fallback instead of looping.
+  if (!Number.isFinite(midi) || !Number.isFinite(minMidi) || !Number.isFinite(maxMidi)) {
+    return Number.isFinite(minMidi) && Number.isFinite(maxMidi)
+      ? Math.round((minMidi + maxMidi) / 2)
+      : 0;
+  }
   let result = midi;
   while (result < minMidi) result += 12;
   while (result > maxMidi) result -= 12;

@@ -2,7 +2,7 @@
  * ChromaFugue v7 tests.
  * Verifies: 4-voice mute/solo mixer state machine, live counterpoint audit
  * math (consonance %, parallel 5th/8ve detection, range spans, pitch-class
- * count), safe-DOM construction, chromafugue-v21-static SW parity, and
+ * count), safe-DOM construction, chromafugue-v22-static SW parity, and
  * preset-hash / MIDI byte-count / consonance invariance (all 6 presets).
  */
 
@@ -657,9 +657,9 @@ for (const preset of PRESETS) {
 // SW v16 parity
 // ---------------------------------------------------------------------------
 
-test('v7: sw.js cache name is chromafugue-v21-static', () => {
+test('v7: sw.js cache name is chromafugue-v22-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v21-static'"), 'sw.js must use v21 cache name');
+  assert.ok(sw.includes("'chromafugue-v22-static'"), 'sw.js must use v22 cache name');
 });
 
 test('v7: sw.js does not reference old v15 cache name', () => {
@@ -692,9 +692,9 @@ test('v7: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v7: check.mjs asserts chromafugue-v21 cache prefix', () => {
+test('v7: check.mjs asserts chromafugue-v22 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v21'), 'check.mjs must validate v21 prefix');
+  assert.ok(check.includes('chromafugue-v22'), 'check.mjs must validate v22 prefix');
 });
 
 // ---------------------------------------------------------------------------

@@ -384,18 +384,41 @@ export function renderVoronoi(vor, palette = 'jewel', baseHue = 0, borderWidth =
 // ---------------------------------------------------------------------------
 
 /**
+ * Hard safety caps for L-system expansion (P1-1 defense in depth).
+ * MAX_LSYSTEM_ITERATIONS matches the engine's safe maximum (the UI
+ * slider range is 1..7). MAX_LSYSTEM_CHARS sits well above any valid
+ * expansion at iterations <= 7 with the built-in rules (the largest
+ * valid case, the Kyoto preset rules at 7 iterations, expands to
+ * 18,201 chars), so all valid presets are bit-exact unchanged, while
+ * hostile direct calls (huge, infinite, or NaN iteration counts, or
+ * explosive caller-supplied rules) terminate in milliseconds instead
+ * of exhausting memory.
+ */
+export const MAX_LSYSTEM_ITERATIONS = 7;
+export const MAX_LSYSTEM_CHARS = 262144;
+
+/**
  * Expand an L-system string.
+ * Iteration counts are clamped to [0, MAX_LSYSTEM_ITERATIONS] and the
+ * expanded string is capped at MAX_LSYSTEM_CHARS characters.
  * @param {string} axiom
  * @param {Record<string,string>} rules
  * @param {number} iterations
  * @returns {string}
  */
 export function expandLSystem(axiom, rules, iterations) {
+  let maxIterations = Number(iterations);
+  if (!Number.isFinite(maxIterations) || maxIterations < 0) maxIterations = 0;
+  if (maxIterations > MAX_LSYSTEM_ITERATIONS) maxIterations = MAX_LSYSTEM_ITERATIONS;
+
   let current = axiom;
-  for (let i = 0; i < iterations; i++) {
+  for (let i = 0; i < maxIterations; i++) {
     let next = '';
     for (const ch of current) {
       next += rules[ch] !== undefined ? rules[ch] : ch;
+      if (next.length > MAX_LSYSTEM_CHARS) {
+        return next.slice(0, MAX_LSYSTEM_CHARS);
+      }
     }
     current = next;
   }

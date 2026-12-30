@@ -134,14 +134,14 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 - **Score SVG**: standalone export of the interactive 4-voice counterpoint score strip with voice legend, scale info, beat grid, and optional active-beat highlight. XML-escaped, zero external references.
 - **Harmonic Analysis JSON**: deterministic export of the full Tonnetz analysis including pitch-class counts, interval spectrum, filter statistics, and beat-by-beat chord trajectory.
 - **Exhibition Plate**: museum-grade 1200x1600 SVG plate pairing artwork geometry, Tonnetz orbit fingerprint, preset title (standing alone), consonance ratio, voice-range summary, and seed FNV-1a fingerprint. Strictly pure-ASCII, zero em/en dashes.
-- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the artwork and score settings, including up to 128 taps on the glass or reaction-diffusion canvas. Larger drawings remain editable and exportable. Copy Link reports the limit instead of copying an incomplete link. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal, engine params scoped to the declared engine, lsystem ink/paper/wash render options included.
+- **Copy Link**: zero-backend shareable `#fugue=...` URL hash encoding the artwork and score settings, including up to 128 taps on the glass or reaction-diffusion canvas. Larger drawings remain editable and exportable. Copy Link reports the limit instead of copying an incomplete link. Strict whitelist parsing, clean numeric clamping, silent malformed-hash dismissal, engine params scoped to the declared engine, lsystem ink/paper/wash render options included. L-system iterations are clamped to the engine safe range 1..7 at decode, again to slider bounds in the app before generation, and hard-capped in the expander (7 iterations, 262144 expanded chars), so a crafted link cannot freeze or crash a visitor's tab.
 
 ## Architecture
 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v21-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v22-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -164,7 +164,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1404 deterministic Node unit tests
+tests/                  1431 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -174,7 +174,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1404 tests)
+# Run tests (1431 tests)
 npm test
 
 # Run static checks
@@ -185,13 +185,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1404 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
+`npm test` runs 1431 unit tests and `npm run check` runs 247 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1404 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1431 unit tests.
 
 ## Browser Support
 

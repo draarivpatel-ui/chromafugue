@@ -3,7 +3,7 @@
  * Verifies: Live SATB Playhead Sync module (beat resolution, mixer-aware
  * pitch-class illumination, scrubber model), Exhibition Plate SVG export
  * (pure-ASCII guard, voice-range summary, orbit fingerprint, plate builder),
- * safe-DOM construction, chromafugue-v21-static SW parity, WCAG AA contrast,
+ * safe-DOM construction, chromafugue-v22-static SW parity, WCAG AA contrast,
  * and preset-hash / MIDI byte-count / Voronoi polygon / consonance invariance
  * (all 6 presets, byte-identical).
  */
@@ -861,9 +861,9 @@ for (const preset of PRESETS) {
 // SW v16 parity
 // ---------------------------------------------------------------------------
 
-test('v9: sw.js cache name is chromafugue-v21-static', () => {
+test('v9: sw.js cache name is chromafugue-v22-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v21-static'"), 'sw.js must use v21 cache name');
+  assert.ok(sw.includes("'chromafugue-v22-static'"), 'sw.js must use v22 cache name');
 });
 
 test('v9: sw.js does not reference old v15 cache name', () => {
@@ -896,9 +896,9 @@ test('v9: sw.js uses ignoreSearch: true', () => {
   assert.ok(sw.includes('ignoreSearch: true'), 'must use ignoreSearch: true');
 });
 
-test('v9: check.mjs asserts chromafugue-v21 cache prefix', () => {
+test('v9: check.mjs asserts chromafugue-v22 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v21'), 'check.mjs must validate v21 prefix');
+  assert.ok(check.includes('chromafugue-v22'), 'check.mjs must validate v22 prefix');
 });
 
 // ---------------------------------------------------------------------------

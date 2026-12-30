@@ -221,6 +221,26 @@ const ENGINE_DEFAULT_RENDER = {
   epicycles: { showRings: true, ringColor: [60, 60, 100], traceColor: [255, 220, 100], bgColor: [8, 8, 24], glowIntensity: 1.0 },
 };
 
+/**
+ * Clamp engine params to the active engine's slider bounds before they
+ * reach a generator (P1-1 defense in depth, layer 2). Decoded share-hash
+ * params are already bounded in share.js; this guard ensures no
+ * out-of-range value (hostile hash, stale state, or direct manipulation)
+ * can reach an engine. Values inside the valid range pass through
+ * unchanged, so all built-in presets stay bit-exact.
+ */
+function clampEngineParams(engine, params) {
+  const defs = ENGINE_PARAMS[engine] || [];
+  const clamped = { ...params };
+  for (const def of defs) {
+    const val = clamped[def.key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      clamped[def.key] = Math.min(Math.max(val, def.min), def.max);
+    }
+  }
+  return clamped;
+}
+
 // ---------------------------------------------------------------------------
 // Initialization
 // ---------------------------------------------------------------------------
@@ -521,7 +541,7 @@ function generate() {
   stopPlayback();
 
   const params = {
-    ...state.engineParams,
+    ...clampEngineParams(state.engine, state.engineParams),
     seed: state.seed,
     width: state.engine === 'reaction-diffusion' ? 240 : CANVAS_SIZE,
     height: state.engine === 'reaction-diffusion' ? 240 : CANVAS_SIZE,

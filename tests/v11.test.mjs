@@ -12,7 +12,7 @@
  *   DynamicsCompressorNode limiter wired before the destination; worst-case
  *   4-voice + delay peak verified to stay below 0 dBFS after limiting.
  * - P2-2: auditionBeat guarded against layering notes during active playback.
- * - SW chromafugue-v21-static parity and preset fingerprint / MIDI byte-count
+ * - SW chromafugue-v22-static parity and preset fingerprint / MIDI byte-count
  *   invariance (all 6 presets, byte-identical with v10).
  */
 
@@ -436,12 +436,12 @@ test('v11: DEVPOST submission pack states the deadline with timezone', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Service worker chromafugue-v21-static parity
+// Service worker chromafugue-v22-static parity
 // ---------------------------------------------------------------------------
 
-test('v11: sw.js cache name is chromafugue-v21-static', () => {
+test('v11: sw.js cache name is chromafugue-v22-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v21-static'"), 'sw.js must use the v21 cache name');
+  assert.ok(sw.includes("'chromafugue-v22-static'"), 'sw.js must use the v22 cache name');
 });
 
 test('v11: sw.js does not reference the old v15 cache name', () => {
@@ -449,9 +449,9 @@ test('v11: sw.js does not reference the old v15 cache name', () => {
   assert.ok(!sw.includes('chromafugue-v16-static'), 'sw.js must not reference v14');
 });
 
-test('v11: check.mjs asserts the chromafugue-v21 cache prefix', () => {
+test('v11: check.mjs asserts the chromafugue-v22 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v21'), 'check.mjs must validate the v21 prefix');
+  assert.ok(check.includes('chromafugue-v22'), 'check.mjs must validate the v22 prefix');
 });
 
 test('v11: sw.js still precaches all 22 shell and engine files', () => {
@@ -462,11 +462,11 @@ test('v11: sw.js still precaches all 22 shell and engine files', () => {
   assert.equal(entries.length, 22, 'precache list must keep all 22 entries');
 });
 
-test('v11: README and DEVPOST pack reference the v21 cache name', () => {
+test('v11: README and DEVPOST pack reference the v22 cache name', () => {
   const readme = readProjectFile('README.md');
   const devpost = readProjectFile('DEVPOST_SUBMISSION_PACK.md');
-  assert.ok(readme.includes('chromafugue-v21-static'), 'README must reference v21 cache');
-  assert.ok(devpost.includes('chromafugue-v21-static'), 'DEVPOST must reference v21 cache');
+  assert.ok(readme.includes('chromafugue-v22-static'), 'README must reference v22 cache');
+  assert.ok(devpost.includes('chromafugue-v22-static'), 'DEVPOST must reference v22 cache');
 });
 
 // ---------------------------------------------------------------------------
