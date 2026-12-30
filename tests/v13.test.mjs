@@ -13,7 +13,7 @@
  *   (mixer-aware: muted/soloed-out voices excluded)
  * - Stained-glass spotlight model (bloom/dim per voice, intensity, anySolo)
  * - Format readout (pure ASCII, zero em/en dashes)
- * - SW chromafugue-v20-static parity and choir.js precache
+ * - SW chromafugue-v21-static parity and choir.js precache
  * - app.js wiring (choir imports, keyboard handler, gain ramp constant,
  *   per-voice gain routing in playNote)
  * - index.html choir strip structure and styles.css 44px tap targets
@@ -643,12 +643,12 @@ test('v13: formatChoirIntervalReadout output has no em/en dashes', () => {
 });
 
 // ---------------------------------------------------------------------------
-// SW chromafugue-v20-static parity
+// SW chromafugue-v21-static parity
 // ---------------------------------------------------------------------------
 
-test('v13: sw.js cache name is chromafugue-v20-static', () => {
+test('v13: sw.js cache name is chromafugue-v21-static', () => {
   const sw = readProjectFile('sw.js');
-  assert.ok(sw.includes("'chromafugue-v20-static'"), 'sw.js must use the v20 cache name');
+  assert.ok(sw.includes("'chromafugue-v21-static'"), 'sw.js must use the v21 cache name');
 });
 
 test('v13: sw.js does not reference the old v15 cache name', () => {
@@ -669,9 +669,9 @@ test('v13: sw.js precache list has 22 entries (21 + choir.js)', () => {
   assert.equal(entries.length, 22, 'precache list must have 22 entries');
 });
 
-test('v13: check.mjs asserts the chromafugue-v20 cache prefix', () => {
+test('v13: check.mjs asserts the chromafugue-v21 cache prefix', () => {
   const check = readProjectFile('scripts/check.mjs');
-  assert.ok(check.includes('chromafugue-v20'), 'check.mjs must validate the v20 prefix');
+  assert.ok(check.includes('chromafugue-v21'), 'check.mjs must validate the v21 prefix');
 });
 
 // ---------------------------------------------------------------------------

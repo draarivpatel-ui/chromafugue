@@ -6,6 +6,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PRESETS, getPreset } from '../src/engine/presets.js';
 import { generateArtwork, voronoi, lsystem, reactionDiffusion, renderReactionDiffusion, epicycles, renderEpicycles } from '../src/engine/generators.js';
 import { voronoiToSvg, voronoiCellPolygon } from '../src/engine/export.js';
@@ -288,4 +291,17 @@ test('REGRESSION: all 6 presets achieve coverage > 25%', () => {
     const coverage = coveragePercent(art.pixels);
     assert.ok(coverage > 25, `${preset.id} coverage ${coverage.toFixed(1)}% should be > 25%`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// P0-1: AI disclosure is visible on the live page footer
+// ---------------------------------------------------------------------------
+
+test('REGRESSION: index.html footer contains the honest AI disclosure sentence', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const html = readFileSync(join(root, 'index.html'), 'utf-8');
+  assert.ok(
+    html.includes('AI coding tools wrote most of the code and tests.'),
+    'index.html must contain the exact AI disclosure sentence in the footer'
+  );
 });

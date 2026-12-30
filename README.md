@@ -141,7 +141,7 @@ One-click download of a museum-grade 1200x1600 SVG plate pairing the generative 
 ```
 index.html              Studio UI shell
 styles.css              Gallery dark/light theme, WCAG AA, reduced-motion
-sw.js                   Service worker (chromafugue-v20-static, scoped chromafugue- cleanup)
+sw.js                   Service worker (chromafugue-v21-static, scoped chromafugue- cleanup)
 manifest.webmanifest    PWA manifest
 .nojekyll               0-byte file for static hosting
 src/
@@ -164,7 +164,7 @@ src/
     counterpoint.js     Shared integer-beat-grid sampling and perfect-interval detection used by audit.js and voiceleading.js
     envelope.js         Pure ADSR envelope event timing for Web Audio scheduling
     choir.js            4-voice choir solo/mute strip: state machine, keyboard shortcuts, live interval classifier, stained-glass spotlight model
-tests/                  1403 deterministic Node unit tests
+tests/                  1404 deterministic Node unit tests
 scripts/
   check.mjs             Static analysis: syntax, URLs, determinism, dashes, docs parity
   serve.mjs             Zero-dependency dev server
@@ -174,7 +174,7 @@ scripts/
 ## Quick Start
 
 ```bash
-# Run tests (1403 tests)
+# Run tests (1404 tests)
 npm test
 
 # Run static checks
@@ -185,13 +185,13 @@ npm run serve
 # Open http://localhost:8080
 ```
 
-`npm test` runs 1403 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
+`npm test` runs 1404 unit tests and `npm run check` runs 243 static checks (0 errors, 0 warnings).
 
 No build step. No dependencies. Open `index.html` directly or serve the folder.
 
 ## Determinism
 
-All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1403 unit tests.
+All randomness flows from a seeded mulberry32 PRNG. The same seed and parameters always produce byte-identical artwork, identical note events, and the same FNV-1a fingerprint. This is verified by 1404 unit tests.
 
 ## Browser Support
 
