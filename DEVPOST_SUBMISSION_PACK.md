@@ -19,7 +19,7 @@ The Gray-Scott reaction-diffusion model is a well-known mathematical system (pub
 
 ## AI Disclosure
 
-AI coding tools wrote most of the code and tests under Aariv's direction. The AI contributed to code architecture, implementation, test writing, and documentation. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The AI did not copy code from external sources; all code was generated fresh for this project. We disclose this in the spirit of transparency and fair play.
+AI coding tools wrote most of the code and tests under solo human direction.
 
 ## Technical Highlights
 

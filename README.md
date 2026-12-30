@@ -199,7 +199,7 @@ Requires ES modules, Canvas 2D, and Web Audio API. Works in all modern browsers.
 
 ## AI Disclosure
 
-AI coding tools wrote most of the code and tests under Aariv's direction. All creative direction, parameter tuning, preset curation, and final decisions were made by the human developer. The full disclosure lives in DEVPOST_SUBMISSION_PACK.md.
+AI coding tools wrote most of the code and tests under solo human direction. The full disclosure lives in DEVPOST_SUBMISSION_PACK.md.
 
 ## License
 
