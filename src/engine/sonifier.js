@@ -644,7 +644,7 @@ export function composeFugalScore(features, options = {}) {
     bell: entryStagger * 3,
   };
 
-  // --- Extract the subject from the dominant visual contour (beats 0..subjectLength-1) ---
+  // --- Build the subject from hue (60%) and contrast (40%) of the first four scan bands (beats 0..subjectLength-1) ---
   const subjectRaw = [];
   for (let i = 0; i < subjectLength; i++) {
     const f = features[i];

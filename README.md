@@ -1,6 +1,14 @@
 # ChromaFugue
 
-Generative art sonified into polyphonic music. Four mathematical engines create visuals, then an optical scanner converts them into a 4-voice polyphonic score. Zero backend, offline-first, fully deterministic.
+What does a stained glass window sound like? Pick one, press Play, and hear its colors become four voices.
+
+What does a stained glass window sound like?
+
+Try it. Open https://aariv.xyz/chromafugue/, choose Cathedral Stained Glass Fugue and press Play. The app reads the picture ring by ring, starting in the middle. The colors and contrast in each ring become the first notes, and then the other three voices come in one after another.
+
+Now change only the Scale, from Baroque Minor to Pentatonic Major. The picture stays the same, but the share of notes that sound smooth together goes from 52% to 86%. You can see it change in the Counterpoint Audit, and you can hear it.
+
+The pictures are drawn by formulas from a seed number, not painted. The percentage only counts note pairs. Whether it sounds beautiful is up to you.
 
 Built for **InnovArt 2027: Art and Technology Hack Day**.
 
@@ -36,7 +44,7 @@ Devpost: https://innovart2027.devpost.com/
 
 The sonifier defaults to a deterministic algorithmic four-voice fugal exposition rather than parallel voice mapping:
 
-- **Subject**: extracted from the artwork's dominant visual contour (Voice 1, melody, beats 0-3)
+- **Subject**: built from the hue (60%) and contrast (40%) of the first four scan bands (rings from the middle; rows in Kyoto and Bauhaus) (Voice 1, melody, beats 0-3)
 - **Answer**: Voice 2 (pad) enters at beat 2 with the subject transposed up a perfect fifth. The tonic moves an exact 7 semitones (+4 scale degrees in 7-note scales, +3 in 5-note scales); individual notes follow diatonic (tonal) transposition within the active scale, preserving scale membership.
 - **Countersubject**: Voice 1 continues with inverted melodic contour while Voice 2 states the answer
 - **Staggered entries**: Voice 3 (bass) enters at beat 4 with the subject octave-displaced; Voice 4 (bell) enters at beat 6 with the answer octave-displaced
